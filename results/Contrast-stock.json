@@ -1,0 +1,205 @@
+{
+  "data": {
+    "os": "Microsoft Windows NT 10.0.26100.0",
+    "dotnet": "10.0.15",
+    "wpf": "10.0.15-servicing.26529.108+8e0f8ed2312954727f8919d7d1c2f78b483b4ee7",
+    "theme": "System",
+    "source": "stock",
+    "highContrast": true,
+    "system": {
+      "window": "#FFFFFAEF",
+      "windowText": "#FF3D3D3D",
+      "buttonFace": "#FFFFFAEF",
+      "grayText": "#FF676767",
+      "hotTrack": "#FF1C5E75"
+    },
+    "enabledGrid": {
+      "background": "#FF2D3236",
+      "text": "#FFFFFFFF"
+    },
+    "disabledGrid": {
+      "background": "#FFFFFFFF",
+      "text": "#FFFFFFFF",
+      "cellText": "#FFFFFFFF"
+    },
+    "statusBar": {
+      "background": "#FF2D3236",
+      "text": "#FFFFFFFF"
+    },
+    "toolBarTray": "#FF2D3236",
+    "disabledMenuItem": "#FFA6A6A6",
+    "overflowButton": "#FFFFFFFF",
+    "calendar": "296x347.7",
+    "days": [
+      {
+        "day": "2026-12-08",
+        "size": "40x40",
+        "otherMonth": false,
+        "blackout": false,
+        "text": "#FF202020",
+        "strike": null,
+        "focusStroke": "#00FFFFFF"
+      },
+      {
+        "day": "2026-12-16",
+        "size": "40x40",
+        "otherMonth": false,
+        "blackout": true,
+        "text": "#FF202020",
+        "strike": null,
+        "focusStroke": "#00FFFFFF"
+      },
+      {
+        "day": "2027-01-05",
+        "size": "40x40",
+        "otherMonth": true,
+        "blackout": false,
+        "text": "#FF202020",
+        "strike": null,
+        "focusStroke": "#00FFFFFF"
+      }
+    ]
+  },
+  "focus": {
+    "focused": true,
+    "border": "#FF000000",
+    "thickness": "1,1,1,1",
+    "brushKey": "#FF000000"
+  },
+  "cellsPresenter": {
+    "implicitStyle": true,
+    "result": "ArgumentException: 'DataGridColumnHeadersPresenter' ControlTemplate TargetType does not match templated type 'DataGridCellsPresenter'."
+  },
+  "popups": {
+    "combo": {
+      "owner": {
+        "left": 504,
+        "top": 330,
+        "right": 704,
+        "bottom": 362
+      },
+      "popups": [
+        {
+          "window": "504,363 200x167",
+          "border": "504,363 200x167",
+          "name": "DropDownBorder",
+          "background": "#FFFFFAEF",
+          "thickness": "1.5,1.5,1.5,1.5",
+          "padding": "0,4,0,6",
+          "margin": "0,0,0,0",
+          "shadow": "blur 20 depth 6 opacity 0.25"
+        }
+      ]
+    },
+    "context": {
+      "owner": {
+        "left": 504,
+        "top": 441,
+        "right": 980,
+        "bottom": 473
+      },
+      "popups": [
+        {
+          "window": "504,473 140x77",
+          "border": "504,473 140x77",
+          "name": "Border",
+          "background": "#FFFFFAEF",
+          "thickness": "1,1,1,1",
+          "padding": "0,3,0,3",
+          "margin": "0,0,0,0",
+          "shadow": "none"
+        }
+      ]
+    },
+    "tooltip": {
+      "owner": {
+        "left": 504,
+        "top": 386,
+        "right": 655.2633333333333,
+        "bottom": 417.62
+      },
+      "popups": [
+        {
+          "window": "504,417 66x32",
+          "border": "504,417 66x32",
+          "name": "Border",
+          "background": "#FFFFFAEF",
+          "thickness": "1,1,1,1",
+          "padding": "0,0,0,0",
+          "margin": "0,0,0,0",
+          "shadow": "blur 30 depth 0 opacity 0.4"
+        }
+      ]
+    },
+    "menu": {
+      "owner": {
+        "left": 8,
+        "top": 31,
+        "right": 58.93666666666667,
+        "bottom": 79.62
+      },
+      "popups": [
+        {
+          "window": "0,77 137x95",
+          "border": "12,77 113x77",
+          "name": "SubmenuBorder",
+          "background": "#FFFFFAEF",
+          "thickness": "1,1,1,1",
+          "padding": "0,3,0,3",
+          "margin": "12,0,12,18",
+          "shadow": "blur 20 depth 6 opacity 0.25"
+        },
+        {
+          "window": "111,0 78x105",
+          "border": "123,10 54x77",
+          "name": "SubmenuBorder",
+          "background": "#FFFFFAEF",
+          "thickness": "1,1,1,1",
+          "padding": "0,3,0,3",
+          "margin": "12,10,12,18",
+          "shadow": "blur 20 depth 6 opacity 0.5"
+        }
+      ]
+    },
+    "overflow": {
+      "owner": {
+        "left": 8,
+        "top": 80,
+        "right": 148,
+        "bottom": 117.62
+      },
+      "popups": [
+        {
+          "window": "136,117 145x61",
+          "border": "148,117 121x43",
+          "name": "DropDownBorder",
+          "background": "#FFFF0000",
+          "thickness": "1,1,1,1",
+          "padding": "0,3,0,3",
+          "margin": "12,0,12,18",
+          "shadow": "none"
+        }
+      ]
+    },
+    "combo-flipped": {
+      "owner": {
+        "left": 504,
+        "top": 730,
+        "right": 704,
+        "bottom": 762
+      },
+      "popups": [
+        {
+          "window": "504,564 200x167",
+          "border": "504,564 200x167",
+          "name": "DropDownBorder",
+          "background": "#FFFFFAEF",
+          "thickness": "1.5,1.5,1.5,1.5",
+          "padding": "0,4,0,6",
+          "margin": "0,0,0,0",
+          "shadow": "blur 20 depth 6 opacity 0.25"
+        }
+      ]
+    }
+  }
+}

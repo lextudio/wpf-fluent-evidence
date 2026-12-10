@@ -1,6 +1,7 @@
 name: Fluent evidence
 on:
   push:
+    paths-ignore: ['results/**', '**.md']
   workflow_dispatch:
     inputs:
       wpf_ref:
