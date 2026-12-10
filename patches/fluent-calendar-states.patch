@@ -1,6 +1,6 @@
-From 4bcc6e50667cccb0f20797caa72eb1e840bda15a Mon Sep 17 00:00:00 2001
+From f4f607d4c505f5b3dbf8438cefd8686dd429184a Mon Sep 17 00:00:00 2001
 From: Lex Li <support@lextm.com>
-Date: Thu, 10 Dec 2026 01:34:59 -0500
+Date: Thu, 10 Dec 2026 02:11:02 -0500
 Subject: [PATCH] [Fluent] Show blackout dates and the days of other months in
  Calendar
 
@@ -12,12 +12,12 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
  .../Resources/Theme/Dark.xaml                 |  2 +
  .../Resources/Theme/HC.xaml                   |  2 +
  .../Resources/Theme/Light.xaml                |  2 +
- .../Styles/Calendar.xaml                      | 39 ++++++++++++++++++-
- .../Themes/Fluent.Dark.xaml                   | 29 +++++++++++++-
- .../Themes/Fluent.HC.xaml                     | 29 +++++++++++++-
- .../Themes/Fluent.Light.xaml                  | 29 +++++++++++++-
- .../Themes/Fluent.xaml                        | 27 ++++++++++++-
- 8 files changed, 154 insertions(+), 5 deletions(-)
+ .../Styles/Calendar.xaml                      | 41 ++++++++++++++++++-
+ .../Themes/Fluent.Dark.xaml                   | 29 ++++++++++++-
+ .../Themes/Fluent.HC.xaml                     | 29 ++++++++++++-
+ .../Themes/Fluent.Light.xaml                  | 29 ++++++++++++-
+ .../Themes/Fluent.xaml                        | 27 +++++++++++-
+ 8 files changed, 156 insertions(+), 5 deletions(-)
 
 diff --git a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Resources/Theme/Dark.xaml b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Resources/Theme/Dark.xaml
 index b3e08b80..c1b468ab 100644
@@ -59,26 +59,28 @@ index 1952082b..08a6ebf1 100644
  
      <!--  Card / CardAction / CardColor / CardExpander  -->
 diff --git a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Styles/Calendar.xaml b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Styles/Calendar.xaml
-index 9f4e5882..5b3058af 100644
+index 9f4e5882..23a77fe8 100644
 --- a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Styles/Calendar.xaml
 +++ b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Styles/Calendar.xaml
-@@ -53,6 +53,15 @@
+@@ -53,6 +53,17 @@
                              HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                              VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
                              TextBlock.Foreground="{DynamicResource CalendarViewForeground}" />
 +                        <Path
 +                            x:Name="BlackoutStrikethrough"
-+                            Margin="6"
-+                            Data="M 0,1 L 1,0"
++                            Width="28"
++                            Height="28"
++                            HorizontalAlignment="Center"
++                            VerticalAlignment="Center"
++                            Data="M 0,28 L 28,0"
 +                            IsHitTestVisible="False"
 +                            Opacity="0"
-+                            Stretch="Fill"
 +                            Stroke="{DynamicResource CalendarViewBlackoutStrikethroughBrush}"
 +                            StrokeThickness="1" />
                          <Rectangle
                              x:Name="DayButtonFocusVisual"
                              IsHitTestVisible="false"
-@@ -155,6 +164,13 @@
+@@ -155,6 +166,13 @@
                                      <VisualTransition GeneratedDuration="0" />
                                  </VisualStateGroup.Transitions>
                                  <VisualState Name="Active" />
@@ -92,7 +94,7 @@ index 9f4e5882..5b3058af 100644
                              </VisualStateGroup>
                              <VisualStateGroup Name="DayStates">
                                  <VisualStateGroup.Transitions>
-@@ -176,7 +192,21 @@
+@@ -176,7 +194,21 @@
                                      </Storyboard>
                                  </VisualState>
                              </VisualStateGroup>
@@ -115,7 +117,7 @@ index 9f4e5882..5b3058af 100644
                          </VisualStateManager.VisualStateGroups>
                      </Grid>
                  </ControlTemplate>
-@@ -274,6 +304,13 @@
+@@ -274,6 +306,13 @@
                                      <VisualTransition GeneratedDuration="0" />
                                  </VisualStateGroup.Transitions>
                                  <VisualState Name="Active" />
@@ -130,7 +132,7 @@ index 9f4e5882..5b3058af 100644
                              <VisualStateGroup Name="CalendarButtonFocusStates">
                                  <VisualStateGroup.Transitions>
 diff --git a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.Dark.xaml b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.Dark.xaml
-index 44fd798a..699c0beb 100644
+index 44fd798a..e8faabc0 100644
 --- a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.Dark.xaml
 +++ b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.Dark.xaml
 @@ -413,6 +413,8 @@
@@ -146,7 +148,7 @@ index 44fd798a..699c0beb 100644
              <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" />
              <Rectangle x:Name="HighlightBackground" Fill="{DynamicResource CalendarViewItemBackgroundPointerOver}" Opacity="0" RadiusX="99" RadiusY="99" />
              <ContentPresenter x:Name="NormalText" Margin="5,1,5,1" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" TextBlock.Foreground="{DynamicResource CalendarViewForeground}" />
-+            <Path x:Name="BlackoutStrikethrough" Margin="6" Data="M 0,1 L 1,0" IsHitTestVisible="False" Opacity="0" Stretch="Fill" Stroke="{DynamicResource CalendarViewBlackoutStrikethroughBrush}" StrokeThickness="1" />
++            <Path x:Name="BlackoutStrikethrough" Width="28" Height="28" HorizontalAlignment="Center" VerticalAlignment="Center" Data="M 0,28 L 28,0" IsHitTestVisible="False" Opacity="0" Stroke="{DynamicResource CalendarViewBlackoutStrikethroughBrush}" StrokeThickness="1" />
              <Rectangle x:Name="DayButtonFocusVisual" IsHitTestVisible="false" RadiusX="1" RadiusY="1" Visibility="Collapsed">
                <Rectangle.Stroke>
                  <SolidColorBrush Color="Transparent" />
@@ -198,7 +200,7 @@ index 44fd798a..699c0beb 100644
                <VisualStateGroup Name="CalendarButtonFocusStates">
                  <VisualStateGroup.Transitions>
 diff --git a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.HC.xaml b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.HC.xaml
-index 78db46a8..91a1eb57 100644
+index 78db46a8..9df0d2c7 100644
 --- a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.HC.xaml
 +++ b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.HC.xaml
 @@ -270,6 +270,8 @@
@@ -214,7 +216,7 @@ index 78db46a8..91a1eb57 100644
              <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" />
              <Rectangle x:Name="HighlightBackground" Fill="{DynamicResource CalendarViewItemBackgroundPointerOver}" Opacity="0" RadiusX="99" RadiusY="99" />
              <ContentPresenter x:Name="NormalText" Margin="5,1,5,1" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" TextBlock.Foreground="{DynamicResource CalendarViewForeground}" />
-+            <Path x:Name="BlackoutStrikethrough" Margin="6" Data="M 0,1 L 1,0" IsHitTestVisible="False" Opacity="0" Stretch="Fill" Stroke="{DynamicResource CalendarViewBlackoutStrikethroughBrush}" StrokeThickness="1" />
++            <Path x:Name="BlackoutStrikethrough" Width="28" Height="28" HorizontalAlignment="Center" VerticalAlignment="Center" Data="M 0,28 L 28,0" IsHitTestVisible="False" Opacity="0" Stroke="{DynamicResource CalendarViewBlackoutStrikethroughBrush}" StrokeThickness="1" />
              <Rectangle x:Name="DayButtonFocusVisual" IsHitTestVisible="false" RadiusX="1" RadiusY="1" Visibility="Collapsed">
                <Rectangle.Stroke>
                  <SolidColorBrush Color="Transparent" />
@@ -266,7 +268,7 @@ index 78db46a8..91a1eb57 100644
                <VisualStateGroup Name="CalendarButtonFocusStates">
                  <VisualStateGroup.Transitions>
 diff --git a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.Light.xaml b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.Light.xaml
-index b58c45ef..4b6fd6e4 100644
+index b58c45ef..ed5110a2 100644
 --- a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.Light.xaml
 +++ b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.Light.xaml
 @@ -422,6 +422,8 @@
@@ -282,7 +284,7 @@ index b58c45ef..4b6fd6e4 100644
              <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" />
              <Rectangle x:Name="HighlightBackground" Fill="{DynamicResource CalendarViewItemBackgroundPointerOver}" Opacity="0" RadiusX="99" RadiusY="99" />
              <ContentPresenter x:Name="NormalText" Margin="5,1,5,1" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" TextBlock.Foreground="{DynamicResource CalendarViewForeground}" />
-+            <Path x:Name="BlackoutStrikethrough" Margin="6" Data="M 0,1 L 1,0" IsHitTestVisible="False" Opacity="0" Stretch="Fill" Stroke="{DynamicResource CalendarViewBlackoutStrikethroughBrush}" StrokeThickness="1" />
++            <Path x:Name="BlackoutStrikethrough" Width="28" Height="28" HorizontalAlignment="Center" VerticalAlignment="Center" Data="M 0,28 L 28,0" IsHitTestVisible="False" Opacity="0" Stroke="{DynamicResource CalendarViewBlackoutStrikethroughBrush}" StrokeThickness="1" />
              <Rectangle x:Name="DayButtonFocusVisual" IsHitTestVisible="false" RadiusX="1" RadiusY="1" Visibility="Collapsed">
                <Rectangle.Stroke>
                  <SolidColorBrush Color="Transparent" />
@@ -334,14 +336,14 @@ index b58c45ef..4b6fd6e4 100644
                <VisualStateGroup Name="CalendarButtonFocusStates">
                  <VisualStateGroup.Transitions>
 diff --git a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.xaml b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.xaml
-index 1c021505..2c12f717 100644
+index 1c021505..b8446643 100644
 --- a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.xaml
 +++ b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.xaml
 @@ -197,6 +197,7 @@
              <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" />
              <Rectangle x:Name="HighlightBackground" Fill="{DynamicResource CalendarViewItemBackgroundPointerOver}" Opacity="0" RadiusX="99" RadiusY="99" />
              <ContentPresenter x:Name="NormalText" Margin="5,1,5,1" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" TextBlock.Foreground="{DynamicResource CalendarViewForeground}" />
-+            <Path x:Name="BlackoutStrikethrough" Margin="6" Data="M 0,1 L 1,0" IsHitTestVisible="False" Opacity="0" Stretch="Fill" Stroke="{DynamicResource CalendarViewBlackoutStrikethroughBrush}" StrokeThickness="1" />
++            <Path x:Name="BlackoutStrikethrough" Width="28" Height="28" HorizontalAlignment="Center" VerticalAlignment="Center" Data="M 0,28 L 28,0" IsHitTestVisible="False" Opacity="0" Stroke="{DynamicResource CalendarViewBlackoutStrikethroughBrush}" StrokeThickness="1" />
              <Rectangle x:Name="DayButtonFocusVisual" IsHitTestVisible="false" RadiusX="1" RadiusY="1" Visibility="Collapsed">
                <Rectangle.Stroke>
                  <SolidColorBrush Color="Transparent" />

@@ -82,8 +82,9 @@ public static class EvidenceActions
         toolBarTray = C(W.Tray.Background),
         disabledMenuItem = C(W.DisabledItem.Foreground),
         overflowButton = C(Find<ToggleButton>(W.Tools).FirstOrDefault()?.Foreground),
+        calendar = $"{W.Days.ActualWidth:0.#}x{W.Days.ActualHeight:0.#}",
         days = Find<CalendarDayButton>(W.Days).Where(d => d.DataContext is DateTime t && (t == new DateTime(2026, 12, 8) || t == new DateTime(2026, 12, 16) || t == new DateTime(2027, 1, 5)))
-            .Select(d => new { day = ((DateTime)d.DataContext).ToString("yyyy-MM-dd"), otherMonth = d.IsInactive, blackout = d.IsBlackedOut, text = C(TextBlock.GetForeground(Part<ContentPresenter>(d, "NormalText")!)), strike = Part<FrameworkElement>(d, "BlackoutStrikethrough")?.Opacity, focusStroke = C(Part<System.Windows.Shapes.Rectangle>(d, "DayButtonFocusVisual")?.Stroke) }),
+            .Select(d => new { day = ((DateTime)d.DataContext).ToString("yyyy-MM-dd"), size = $"{d.ActualWidth:0.#}x{d.ActualHeight:0.#}", otherMonth = d.IsInactive, blackout = d.IsBlackedOut, text = C(TextBlock.GetForeground(Part<ContentPresenter>(d, "NormalText")!)), strike = Part<FrameworkElement>(d, "BlackoutStrikethrough")?.Opacity, focusStroke = C(Part<System.Windows.Shapes.Rectangle>(d, "DayButtonFocusVisual")?.Stroke) }),
     });
 
     [DevFlowAction("evidence.popup", Description = "Geometry, border and shadow of the open popup")]
