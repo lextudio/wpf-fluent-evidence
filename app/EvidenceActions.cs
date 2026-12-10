@@ -50,6 +50,38 @@ public static class EvidenceActions
         return Json(new { focused, border = C(Part<Border>(cell, "Border")?.BorderBrush), thickness = Part<Border>(cell, "Border")?.BorderThickness.ToString(), brushKey = C(W.TryFindResource(DataGrid.FocusBorderBrushKey)) });
     }
 
+    [DevFlowAction("evidence.select-cell", Description = "Select the row of the focused first cell, as a click does")]
+    public static string SelectCell() => Ui(() => SelectCellCore());
+
+    static string SelectCellCore()
+    {
+        W.EnabledGrid.SelectedIndex = 0;
+        var cell = Find<DataGridCell>(W.EnabledGrid).First();
+        bool focused = cell.Focus();
+        W.UpdateLayout();
+        var border = Part<Border>(cell, "Border");
+        return Json(new { focused, selected = cell.IsSelected, border = C(border?.BorderBrush), background = C(border?.Background), text = C(cell.Foreground) });
+    }
+
+    [DevFlowAction("evidence.disabled-app-style", Description = "Text color of disabled controls whose app style sets a red Foreground")]
+    public static string DisabledAppStyle() => Ui(() => DisabledAppStyleCore());
+
+    static string DisabledAppStyleCore()
+    {
+        var host = new StackPanel();
+        foreach (var control in new Control[] { new DataGrid(), new CheckBox(), new DatePicker(), new RadioButton() })
+        {
+            control.Style = new Style(control.GetType(), (Style)Application.Current.FindResource(control.GetType())) { Setters = { new Setter(Control.ForegroundProperty, Brushes.Red) } };
+            control.IsEnabled = false;
+            host.Children.Add(control);
+        }
+        W.CalendarPanel.Children.Add(host);
+        W.UpdateLayout();
+        var colors = host.Children.Cast<Control>().ToDictionary(c => c.GetType().Name, c => C(c.Foreground));
+        W.CalendarPanel.Children.Remove(host);
+        return Json(colors);
+    }
+
     [DevFlowAction("evidence.cells-presenter-style", Description = "Apply DefaultDataGridCellsPresenterStyle to a DataGridCellsPresenter")]
     public static string CellsPresenterStyle() => Ui(() => CellsPresenterStyleCore());
 

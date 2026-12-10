@@ -1,7 +1,7 @@
 From e1eff192cdedfc1c7bcd3481a8ccb3cb7167573f Mon Sep 17 00:00:00 2001
 From: Lex Li <support@lextm.com>
 Date: Thu, 10 Dec 2026 01:29:50 -0500
-Subject: [PATCH] [Fluent] Give DataGrid its own focus brush and cells
+Subject: [PATCH 1/2] [Fluent] Give DataGrid its own focus brush and cells
  presenter
 
 Fluent did not define DataGrid.FocusBorderBrushKey, so the focused cell took Aero2's black border, also in the
@@ -213,6 +213,123 @@ index 1c021505..cfede2f4 100644
    <Style BasedOn="{StaticResource DefaultDataGridStyle}" TargetType="{x:Type DataGrid}" />
    <!-- .NET 9 Keys -->
    <Thickness x:Key="DatePickerBorderThemeThickness">1,1,1,0</Thickness>
+-- 
+2.55.0
+
+
+From 6d8a974af1491bd9ce68bdd0a0e0898ecb9199db Mon Sep 17 00:00:00 2001
+From: Lex Li <support@lextm.com>
+Date: Thu, 10 Dec 2026 03:46:48 -0500
+Subject: [PATCH 2/2] [Fluent] Keep the focus border visible on a selected
+ DataGrid cell
+
+The focus brush has the color of the selection background in high contrast, and little contrast with it in the
+Dark theme. Use the selection's text color for a cell that is both selected and focused.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ .../PresentationFramework.Fluent/Styles/DataGrid.xaml     | 8 ++++++++
+ .../PresentationFramework.Fluent/Themes/Fluent.Dark.xaml  | 8 ++++++++
+ .../PresentationFramework.Fluent/Themes/Fluent.HC.xaml    | 8 ++++++++
+ .../PresentationFramework.Fluent/Themes/Fluent.Light.xaml | 8 ++++++++
+ .../PresentationFramework.Fluent/Themes/Fluent.xaml       | 8 ++++++++
+ 5 files changed, 40 insertions(+)
+
+diff --git a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Styles/DataGrid.xaml b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Styles/DataGrid.xaml
+index 10f59ceb..55fde1ea 100644
+--- a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Styles/DataGrid.xaml
++++ b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Styles/DataGrid.xaml
+@@ -183,6 +183,14 @@
+                             <Setter TargetName="Border" Property="BorderThickness" Value="1" />
+                             <Setter TargetName="Border" Property="BorderBrush" Value="{DynamicResource {x:Static DataGrid.FocusBorderBrushKey}}" />
+                         </Trigger>
++                        <!--  The focus brush is meant for the grid's background. On the selection background it can be invisible.  -->
++                        <MultiTrigger>
++                            <MultiTrigger.Conditions>
++                                <Condition Property="IsSelected" Value="True" />
++                                <Condition Property="IsFocused" Value="True" />
++                            </MultiTrigger.Conditions>
++                            <Setter TargetName="Border" Property="BorderBrush" Value="{DynamicResource DataGridRowSelectedForegroundThemeBrush}" />
++                        </MultiTrigger>
+                     </ControlTemplate.Triggers>
+                 </ControlTemplate>
+             </Setter.Value>
+diff --git a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.Dark.xaml b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.Dark.xaml
+index d4b8366c..da7c1889 100644
+--- a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.Dark.xaml
++++ b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.Dark.xaml
+@@ -2002,6 +2002,14 @@
+               <Setter TargetName="Border" Property="BorderThickness" Value="1" />
+               <Setter TargetName="Border" Property="BorderBrush" Value="{DynamicResource {x:Static DataGrid.FocusBorderBrushKey}}" />
+             </Trigger>
++            <!--  The focus brush is meant for the grid's background. On the selection background it can be invisible.  -->
++            <MultiTrigger>
++              <MultiTrigger.Conditions>
++                <Condition Property="IsSelected" Value="True" />
++                <Condition Property="IsFocused" Value="True" />
++              </MultiTrigger.Conditions>
++              <Setter TargetName="Border" Property="BorderBrush" Value="{DynamicResource DataGridRowSelectedForegroundThemeBrush}" />
++            </MultiTrigger>
+           </ControlTemplate.Triggers>
+         </ControlTemplate>
+       </Setter.Value>
+diff --git a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.HC.xaml b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.HC.xaml
+index 010f1c3c..11969672 100644
+--- a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.HC.xaml
++++ b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.HC.xaml
+@@ -1902,6 +1902,14 @@
+               <Setter TargetName="Border" Property="BorderThickness" Value="1" />
+               <Setter TargetName="Border" Property="BorderBrush" Value="{DynamicResource {x:Static DataGrid.FocusBorderBrushKey}}" />
+             </Trigger>
++            <!--  The focus brush is meant for the grid's background. On the selection background it can be invisible.  -->
++            <MultiTrigger>
++              <MultiTrigger.Conditions>
++                <Condition Property="IsSelected" Value="True" />
++                <Condition Property="IsFocused" Value="True" />
++              </MultiTrigger.Conditions>
++              <Setter TargetName="Border" Property="BorderBrush" Value="{DynamicResource DataGridRowSelectedForegroundThemeBrush}" />
++            </MultiTrigger>
+           </ControlTemplate.Triggers>
+         </ControlTemplate>
+       </Setter.Value>
+diff --git a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.Light.xaml b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.Light.xaml
+index 96ac00bf..0820abcc 100644
+--- a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.Light.xaml
++++ b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.Light.xaml
+@@ -2017,6 +2017,14 @@
+               <Setter TargetName="Border" Property="BorderThickness" Value="1" />
+               <Setter TargetName="Border" Property="BorderBrush" Value="{DynamicResource {x:Static DataGrid.FocusBorderBrushKey}}" />
+             </Trigger>
++            <!--  The focus brush is meant for the grid's background. On the selection background it can be invisible.  -->
++            <MultiTrigger>
++              <MultiTrigger.Conditions>
++                <Condition Property="IsSelected" Value="True" />
++                <Condition Property="IsFocused" Value="True" />
++              </MultiTrigger.Conditions>
++              <Setter TargetName="Border" Property="BorderBrush" Value="{DynamicResource DataGridRowSelectedForegroundThemeBrush}" />
++            </MultiTrigger>
+           </ControlTemplate.Triggers>
+         </ControlTemplate>
+       </Setter.Value>
+diff --git a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.xaml b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.xaml
+index cfede2f4..f68b0972 100644
+--- a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.xaml
++++ b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.xaml
+@@ -1198,6 +1198,14 @@
+               <Setter TargetName="Border" Property="BorderThickness" Value="1" />
+               <Setter TargetName="Border" Property="BorderBrush" Value="{DynamicResource {x:Static DataGrid.FocusBorderBrushKey}}" />
+             </Trigger>
++            <!--  The focus brush is meant for the grid's background. On the selection background it can be invisible.  -->
++            <MultiTrigger>
++              <MultiTrigger.Conditions>
++                <Condition Property="IsSelected" Value="True" />
++                <Condition Property="IsFocused" Value="True" />
++              </MultiTrigger.Conditions>
++              <Setter TargetName="Border" Property="BorderBrush" Value="{DynamicResource DataGridRowSelectedForegroundThemeBrush}" />
++            </MultiTrigger>
+           </ControlTemplate.Triggers>
+         </ControlTemplate>
+       </Setter.Value>
 -- 
 2.55.0
 

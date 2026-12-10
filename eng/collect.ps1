@@ -56,6 +56,10 @@ function Collect([string]$theme, [string]$source, [string]$label) {
         $result.focus = Invoke-Evidence 'evidence.focus-cell' | ConvertFrom-Json
         Start-Sleep 1
         Save-Screen "$prefix-focus.png"
+        $result.selected = Invoke-Evidence 'evidence.select-cell' | ConvertFrom-Json
+        Start-Sleep 1
+        Save-Screen "$prefix-selected.png"
+        $result.disabledAppStyle = Invoke-Evidence 'evidence.disabled-app-style' | ConvertFrom-Json
         $result.cellsPresenter = Invoke-Evidence 'evidence.cells-presenter-style' | ConvertFrom-Json
         $result.popups = [ordered]@{}
         foreach ($popup in 'combo', 'context', 'tooltip', 'menu', 'overflow', 'combo-flipped') {
@@ -84,5 +88,8 @@ Start-Sleep 8
 if (-not [HighContrast]::IsOn) { Start-Process 'C:\Windows\Resources\Ease of Access Themes\hcwhite.theme'; Start-Sleep 10 }
 Write-Host "contrast theme is on: $([HighContrast]::IsOn)"
 foreach ($source in 'stock', 'main', 'fixed') { Collect 'System' $source 'Contrast' }
+Write-Host "contrast theme on: $([HighContrast]::Set($true, 'High Contrast Black'))"
+Start-Sleep 8
+foreach ($source in 'stock', 'main', 'fixed') { Collect 'System' $source 'ContrastBlack' }
 [HighContrast]::Set($false, '') | Out-Null
 if ($failed) { throw "$failed run(s) failed" }
