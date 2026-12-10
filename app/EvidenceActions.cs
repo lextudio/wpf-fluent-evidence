@@ -13,8 +13,13 @@ public static class EvidenceActions
 {
     static MainWindow W => MainWindow.Current;
 
+    /// <summary>DevFlow calls static actions on a thread of its own.</summary>
+    static string Ui(Func<string> action) => Application.Current.Dispatcher.Invoke(action);
+
     [DevFlowAction("evidence.open", Description = "Open one of: combo, context, menu, tooltip, overflow; close the others")]
-    public static string Open(string name)
+    public static string Open(string name) => Ui(() => OpenCore(name));
+
+    static string OpenCore(string name)
     {
         W.Combo.IsDropDownOpen = name is "combo" or "combo-flipped";
         W.Context.PlacementTarget = W.Box;
@@ -28,10 +33,14 @@ public static class EvidenceActions
     }
 
     [DevFlowAction("evidence.move", Description = "Move the window's top edge, to leave no room below the ComboBox")]
-    public static string Move(double top) { W.Top = top; return top.ToString(); }
+    public static string Move(double top) => Ui(() => MoveCore(top));
+
+    static string MoveCore(double top) { W.Top = top; return top.ToString(); }
 
     [DevFlowAction("evidence.focus-cell", Description = "Focus the first cell of the enabled DataGrid")]
-    public static string FocusCell()
+    public static string FocusCell() => Ui(() => FocusCellCore());
+
+    static string FocusCellCore()
     {
         W.Activate();
         W.EnabledGrid.UpdateLayout();
@@ -42,7 +51,9 @@ public static class EvidenceActions
     }
 
     [DevFlowAction("evidence.cells-presenter-style", Description = "Apply DefaultDataGridCellsPresenterStyle to a DataGridCellsPresenter")]
-    public static string CellsPresenterStyle()
+    public static string CellsPresenterStyle() => Ui(() => CellsPresenterStyleCore());
+
+    static string CellsPresenterStyleCore()
     {
         bool implicitStyle = Application.Current.TryFindResource(typeof(DataGridCellsPresenter)) is not null;
         try
@@ -56,7 +67,9 @@ public static class EvidenceActions
     }
 
     [DevFlowAction("evidence.data", Description = "Colors of the controls on the window")]
-    public static string Data() => Json(new
+    public static string Data() => Ui(() => DataCore());
+
+    static string DataCore() => Json(new
     {
         os = Environment.OSVersion.ToString(),
         dotnet = Environment.Version.ToString(),
@@ -74,7 +87,9 @@ public static class EvidenceActions
     });
 
     [DevFlowAction("evidence.popup", Description = "Geometry, border and shadow of the open popup")]
-    public static string PopupData(string name)
+    public static string PopupData(string name) => Ui(() => PopupDataCore(name));
+
+    static string PopupDataCore(string name)
     {
         FrameworkElement owner = name switch { "combo" or "combo-flipped" => W.Combo, "context" => W.Box, "tooltip" => W.TipButton, "overflow" => W.Tools, _ => W.FileItem };
         var all = PresentationSource.CurrentSources.OfType<PresentationSource>().Select(s => s.RootVisual).OfType<FrameworkElement>().Where(r => r is not Window && r.IsVisible);
