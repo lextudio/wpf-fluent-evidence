@@ -11,17 +11,19 @@ permissions:
 jobs:
   windows:
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - name: Get the Fluent theme of dotnet/wpf
         shell: pwsh
+        env:
+          WPF_REF: ${{ inputs.wpf_ref || '87b5ff57' }}
         run: |
           git config --global core.autocrlf false
           git clone --quiet --filter=blob:none --sparse https://github.com/dotnet/wpf.git wpf
           cd wpf
           git sparse-checkout set --no-cone '/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/**'
-          git checkout --quiet ${{ inputs.wpf_ref || '87b5ff57' }}
+          git checkout --quiet $env:WPF_REF
           git log -1 --format='%H %cs %s' | Select-Object -First 1
       - name: Build the app with the theme before and after the patches
         shell: pwsh

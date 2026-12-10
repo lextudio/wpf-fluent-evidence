@@ -44,11 +44,11 @@ function Collect([string]$theme, [string]$source, [string]$label) {
     $p = Start-Process $Exe -ArgumentList $theme, $source -PassThru -WorkingDirectory $Out
     try {
         $ready = $false
-        for ($i = 0; $i -lt 60 -and -not $ready; $i++) {
+        for ($i = 0; $i -lt 30 -and -not $ready; $i++) {
             if ($p.HasExited) { throw "the app exited with $($p.ExitCode): $(Get-Content (Join-Path $Out crash.txt) -Raw -ErrorAction SilentlyContinue)" }
-            try { Invoke-RestMethod "$api/agent/status" -TimeoutSec 2 | Out-Null; $ready = $true } catch { Start-Sleep -Milliseconds 500 }
+            try { Invoke-RestMethod "$api/agent/status" -TimeoutSec 5 | Out-Null; $ready = $true } catch { $last = $_; Start-Sleep -Milliseconds 500 }
         }
-        if (-not $ready) { throw 'DevFlow did not answer' }
+        if (-not $ready) { Save-Screen (Join-Path $Out "$label-$source-no-answer.png"); throw "DevFlow did not answer: $last" }
         Start-Sleep 2
         $prefix = Join-Path $Out "$label-$source"
         Save-Screen "$prefix.png"
@@ -73,6 +73,9 @@ function Collect([string]$theme, [string]$source, [string]$label) {
 }
 
 $failed = 0
+# The first start on a fresh machine is slow: do it once without measuring.
+$warm = Start-Process $Exe -PassThru -WorkingDirectory $Out; Start-Sleep 20; if (-not $warm.HasExited) { $warm.Kill(); $warm.WaitForExit() }
+
 foreach ($theme in 'Light', 'Dark') { foreach ($source in 'stock', 'main', 'fixed') { Collect $theme $source $theme } }
 
 # "High Contrast White" is the light contrast theme (Desert in the Windows 11 settings).

@@ -27,6 +27,6 @@ public partial class App : Application
             Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri($"pack://application:,,,/Theme/{Source}/Fluent.{file}.xaml") });
         }
         base.OnStartup(e);
-        this.AddWpfDevFlowAgent(new AgentOptions { Port = 9223 });
+        this.AddWpfDevFlowAgent(new AgentOptions { Port = 9223, RequireMutationLease = false });
     }
 }
