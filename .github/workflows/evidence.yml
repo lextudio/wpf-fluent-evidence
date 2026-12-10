@@ -1,0 +1,42 @@
+name: Fluent evidence
+on:
+  push:
+  workflow_dispatch:
+    inputs:
+      wpf_ref:
+        description: dotnet/wpf commit or branch
+        default: main
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get the Fluent theme of dotnet/wpf
+        shell: pwsh
+        run: |
+          git config --global core.autocrlf false
+          git clone --quiet --filter=blob:none --sparse https://github.com/dotnet/wpf.git wpf
+          cd wpf
+          git sparse-checkout set --no-cone '/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/**'
+          git checkout --quiet ${{ inputs.wpf_ref || '87b5ff57' }}
+          git log -1 --format='%H %cs %s' | Select-Object -First 1
+      - name: Build the app with the theme before and after the patches
+        shell: pwsh
+        run: |
+          python eng/themes.py wpf main
+          if ($LASTEXITCODE) { exit 1 }
+          foreach ($p in Get-ChildItem patches/*.patch) { git -C wpf apply -C1 --ignore-whitespace $p.FullName; if ($LASTEXITCODE) { throw "cannot apply $($p.Name)" } }
+          python eng/themes.py wpf fixed
+          if ($LASTEXITCODE) { exit 1 }
+          dotnet build app -c Release
+      - name: Collect
+        shell: pwsh
+        run: ./eng/collect.ps1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidence
+          path: out

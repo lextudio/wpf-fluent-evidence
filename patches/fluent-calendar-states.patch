@@ -1,0 +1,397 @@
+From 4bcc6e50667cccb0f20797caa72eb1e840bda15a Mon Sep 17 00:00:00 2001
+From: Lex Li <support@lextm.com>
+Date: Thu, 10 Dec 2026 01:34:59 -0500
+Subject: [PATCH] [Fluent] Show blackout dates and the days of other months in
+ Calendar
+
+The day and month buttons had no Inactive and BlackoutDay states, so a date that cannot be selected looked like
+any other. Add them with the colors WinUI's CalendarView uses.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ .../Resources/Theme/Dark.xaml                 |  2 +
+ .../Resources/Theme/HC.xaml                   |  2 +
+ .../Resources/Theme/Light.xaml                |  2 +
+ .../Styles/Calendar.xaml                      | 39 ++++++++++++++++++-
+ .../Themes/Fluent.Dark.xaml                   | 29 +++++++++++++-
+ .../Themes/Fluent.HC.xaml                     | 29 +++++++++++++-
+ .../Themes/Fluent.Light.xaml                  | 29 +++++++++++++-
+ .../Themes/Fluent.xaml                        | 27 ++++++++++++-
+ 8 files changed, 154 insertions(+), 5 deletions(-)
+
+diff --git a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Resources/Theme/Dark.xaml b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Resources/Theme/Dark.xaml
+index b3e08b80..c1b468ab 100644
+--- a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Resources/Theme/Dark.xaml
++++ b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Resources/Theme/Dark.xaml
+@@ -401,6 +401,8 @@
+     <SolidColorBrush x:Key="CalendarViewSelectedBorderBrush" Color="{StaticResource SystemAccentColorLight2}" />
+     <SolidColorBrush x:Key="CalendarViewTodayBackground" Color="{StaticResource SystemAccentColorLight2}" />
+     <SolidColorBrush x:Key="CalendarViewTodayForeground" Color="{StaticResource TextOnAccentFillColorPrimary}" />
++    <SolidColorBrush x:Key="CalendarViewOutOfScopeForeground" Color="{StaticResource TextFillColorSecondary}" />
++    <SolidColorBrush x:Key="CalendarViewBlackoutStrikethroughBrush" Color="{StaticResource ControlStrongStrokeColorDefault}" />
+     <SolidColorBrush x:Key="CalendarViewNavigationButtonForeground" Color="{StaticResource TextFillColorSecondary}" />
+ 
+     <!--  Card / CardAction / CardColor / CardExpander  -->
+diff --git a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Resources/Theme/HC.xaml b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Resources/Theme/HC.xaml
+index 1bbc712e..d7bf010f 100644
+--- a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Resources/Theme/HC.xaml
++++ b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Resources/Theme/HC.xaml
+@@ -230,6 +230,8 @@
+     <SolidColorBrush x:Key="CalendarViewSelectedBorderBrush" Color="{StaticResource SystemColorHighlightColor}" />
+     <SolidColorBrush x:Key="CalendarViewTodayBackground" Color="{StaticResource SystemColorHighlightColor}" />
+     <SolidColorBrush x:Key="CalendarViewTodayForeground" Color="{StaticResource SystemColorHighlightTextColor}" />
++    <SolidColorBrush x:Key="CalendarViewOutOfScopeForeground" Color="{StaticResource SystemColorHotlightColor}" />
++    <SolidColorBrush x:Key="CalendarViewBlackoutStrikethroughBrush" Color="{StaticResource SystemColorButtonTextColor}" />
+     <SolidColorBrush x:Key="CalendarViewNavigationButtonForeground" Color="{StaticResource SystemColorButtonTextColor}" />
+ 
+     <!--  Card / CardAction / CardColor / CardExpander  -->
+diff --git a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Resources/Theme/Light.xaml b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Resources/Theme/Light.xaml
+index 1952082b..08a6ebf1 100644
+--- a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Resources/Theme/Light.xaml
++++ b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Resources/Theme/Light.xaml
+@@ -410,6 +410,8 @@
+     <SolidColorBrush x:Key="CalendarViewSelectedBorderBrush" Color="{StaticResource SystemAccentColorDark1}" />
+     <SolidColorBrush x:Key="CalendarViewTodayBackground" Color="{StaticResource SystemAccentColorDark1}" />
+     <SolidColorBrush x:Key="CalendarViewTodayForeground" Color="{StaticResource TextOnAccentFillColorPrimary}" />
++    <SolidColorBrush x:Key="CalendarViewOutOfScopeForeground" Color="{StaticResource TextFillColorSecondary}" />
++    <SolidColorBrush x:Key="CalendarViewBlackoutStrikethroughBrush" Color="{StaticResource ControlStrongStrokeColorDefault}" />
+     <SolidColorBrush x:Key="CalendarViewNavigationButtonForeground" Color="{StaticResource TextFillColorSecondary}" />
+ 
+     <!--  Card / CardAction / CardColor / CardExpander  -->
+diff --git a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Styles/Calendar.xaml b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Styles/Calendar.xaml
+index 9f4e5882..5b3058af 100644
+--- a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Styles/Calendar.xaml
++++ b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Styles/Calendar.xaml
+@@ -53,6 +53,15 @@
+                             HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                             VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                             TextBlock.Foreground="{DynamicResource CalendarViewForeground}" />
++                        <Path
++                            x:Name="BlackoutStrikethrough"
++                            Margin="6"
++                            Data="M 0,1 L 1,0"
++                            IsHitTestVisible="False"
++                            Opacity="0"
++                            Stretch="Fill"
++                            Stroke="{DynamicResource CalendarViewBlackoutStrikethroughBrush}"
++                            StrokeThickness="1" />
+                         <Rectangle
+                             x:Name="DayButtonFocusVisual"
+                             IsHitTestVisible="false"
+@@ -155,6 +164,13 @@
+                                     <VisualTransition GeneratedDuration="0" />
+                                 </VisualStateGroup.Transitions>
+                                 <VisualState Name="Active" />
++                                <VisualState Name="Inactive">
++                                    <Storyboard>
++                                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="NormalText" Storyboard.TargetProperty="(TextBlock.Foreground)">
++                                            <DiscreteObjectKeyFrame KeyTime="0" Value="{DynamicResource CalendarViewOutOfScopeForeground}" />
++                                        </ObjectAnimationUsingKeyFrames>
++                                    </Storyboard>
++                                </VisualState>
+                             </VisualStateGroup>
+                             <VisualStateGroup Name="DayStates">
+                                 <VisualStateGroup.Transitions>
+@@ -176,7 +192,21 @@
+                                     </Storyboard>
+                                 </VisualState>
+                             </VisualStateGroup>
+-                            <VisualStateGroup Name="BlackoutDayStates" />
++                            <VisualStateGroup Name="BlackoutDayStates">
++                                <VisualStateGroup.Transitions>
++                                    <VisualTransition GeneratedDuration="0" />
++                                </VisualStateGroup.Transitions>
++                                <VisualState Name="NormalDay" />
++                                <VisualState Name="BlackoutDay">
++                                    <Storyboard>
++                                        <DoubleAnimation
++                                            Storyboard.TargetName="BlackoutStrikethrough"
++                                            Storyboard.TargetProperty="Opacity"
++                                            To="1"
++                                            Duration="0" />
++                                    </Storyboard>
++                                </VisualState>
++                            </VisualStateGroup>
+                         </VisualStateManager.VisualStateGroups>
+                     </Grid>
+                 </ControlTemplate>
+@@ -274,6 +304,13 @@
+                                     <VisualTransition GeneratedDuration="0" />
+                                 </VisualStateGroup.Transitions>
+                                 <VisualState Name="Active" />
++                                <VisualState Name="Inactive">
++                                    <Storyboard>
++                                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="NormalText" Storyboard.TargetProperty="(TextBlock.Foreground)">
++                                            <DiscreteObjectKeyFrame KeyTime="0" Value="{DynamicResource CalendarViewOutOfScopeForeground}" />
++                                        </ObjectAnimationUsingKeyFrames>
++                                    </Storyboard>
++                                </VisualState>
+                             </VisualStateGroup>
+                             <VisualStateGroup Name="CalendarButtonFocusStates">
+                                 <VisualStateGroup.Transitions>
+diff --git a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.Dark.xaml b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.Dark.xaml
+index 44fd798a..699c0beb 100644
+--- a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.Dark.xaml
++++ b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.Dark.xaml
+@@ -413,6 +413,8 @@
+   <SolidColorBrush x:Key="CalendarViewSelectedBorderBrush" Color="{StaticResource SystemAccentColorLight2}" />
+   <SolidColorBrush x:Key="CalendarViewTodayBackground" Color="{StaticResource SystemAccentColorLight2}" />
+   <SolidColorBrush x:Key="CalendarViewTodayForeground" Color="{StaticResource TextOnAccentFillColorPrimary}" />
++  <SolidColorBrush x:Key="CalendarViewOutOfScopeForeground" Color="{StaticResource TextFillColorSecondary}" />
++  <SolidColorBrush x:Key="CalendarViewBlackoutStrikethroughBrush" Color="{StaticResource ControlStrongStrokeColorDefault}" />
+   <SolidColorBrush x:Key="CalendarViewNavigationButtonForeground" Color="{StaticResource TextFillColorSecondary}" />
+   <!--  Card / CardAction / CardColor / CardExpander  -->
+   <SolidColorBrush x:Key="CardBackground" Color="{StaticResource CardBackgroundFillColorDefault}" />
+@@ -1000,6 +1002,7 @@
+             <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" />
+             <Rectangle x:Name="HighlightBackground" Fill="{DynamicResource CalendarViewItemBackgroundPointerOver}" Opacity="0" RadiusX="99" RadiusY="99" />
+             <ContentPresenter x:Name="NormalText" Margin="5,1,5,1" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" TextBlock.Foreground="{DynamicResource CalendarViewForeground}" />
++            <Path x:Name="BlackoutStrikethrough" Margin="6" Data="M 0,1 L 1,0" IsHitTestVisible="False" Opacity="0" Stretch="Fill" Stroke="{DynamicResource CalendarViewBlackoutStrikethroughBrush}" StrokeThickness="1" />
+             <Rectangle x:Name="DayButtonFocusVisual" IsHitTestVisible="false" RadiusX="1" RadiusY="1" Visibility="Collapsed">
+               <Rectangle.Stroke>
+                 <SolidColorBrush Color="Transparent" />
+@@ -1071,6 +1074,13 @@
+                   <VisualTransition GeneratedDuration="0" />
+                 </VisualStateGroup.Transitions>
+                 <VisualState Name="Active" />
++                <VisualState Name="Inactive">
++                  <Storyboard>
++                    <ObjectAnimationUsingKeyFrames Storyboard.TargetName="NormalText" Storyboard.TargetProperty="(TextBlock.Foreground)">
++                      <DiscreteObjectKeyFrame KeyTime="0" Value="{DynamicResource CalendarViewOutOfScopeForeground}" />
++                    </ObjectAnimationUsingKeyFrames>
++                  </Storyboard>
++                </VisualState>
+               </VisualStateGroup>
+               <VisualStateGroup Name="DayStates">
+                 <VisualStateGroup.Transitions>
+@@ -1088,7 +1098,17 @@
+                   </Storyboard>
+                 </VisualState>
+               </VisualStateGroup>
+-              <VisualStateGroup Name="BlackoutDayStates" />
++              <VisualStateGroup Name="BlackoutDayStates">
++                <VisualStateGroup.Transitions>
++                  <VisualTransition GeneratedDuration="0" />
++                </VisualStateGroup.Transitions>
++                <VisualState Name="NormalDay" />
++                <VisualState Name="BlackoutDay">
++                  <Storyboard>
++                    <DoubleAnimation Storyboard.TargetName="BlackoutStrikethrough" Storyboard.TargetProperty="Opacity" To="1" Duration="0" />
++                  </Storyboard>
++                </VisualState>
++              </VisualStateGroup>
+             </VisualStateManager.VisualStateGroups>
+           </Grid>
+         </ControlTemplate>
+@@ -1151,6 +1171,13 @@
+                   <VisualTransition GeneratedDuration="0" />
+                 </VisualStateGroup.Transitions>
+                 <VisualState Name="Active" />
++                <VisualState Name="Inactive">
++                  <Storyboard>
++                    <ObjectAnimationUsingKeyFrames Storyboard.TargetName="NormalText" Storyboard.TargetProperty="(TextBlock.Foreground)">
++                      <DiscreteObjectKeyFrame KeyTime="0" Value="{DynamicResource CalendarViewOutOfScopeForeground}" />
++                    </ObjectAnimationUsingKeyFrames>
++                  </Storyboard>
++                </VisualState>
+               </VisualStateGroup>
+               <VisualStateGroup Name="CalendarButtonFocusStates">
+                 <VisualStateGroup.Transitions>
+diff --git a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.HC.xaml b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.HC.xaml
+index 78db46a8..91a1eb57 100644
+--- a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.HC.xaml
++++ b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.HC.xaml
+@@ -270,6 +270,8 @@
+   <SolidColorBrush x:Key="CalendarViewSelectedBorderBrush" Color="{StaticResource SystemColorHighlightColor}" />
+   <SolidColorBrush x:Key="CalendarViewTodayBackground" Color="{StaticResource SystemColorHighlightColor}" />
+   <SolidColorBrush x:Key="CalendarViewTodayForeground" Color="{StaticResource SystemColorHighlightTextColor}" />
++  <SolidColorBrush x:Key="CalendarViewOutOfScopeForeground" Color="{StaticResource SystemColorHotlightColor}" />
++  <SolidColorBrush x:Key="CalendarViewBlackoutStrikethroughBrush" Color="{StaticResource SystemColorButtonTextColor}" />
+   <SolidColorBrush x:Key="CalendarViewNavigationButtonForeground" Color="{StaticResource SystemColorButtonTextColor}" />
+   <!--  Card / CardAction / CardColor / CardExpander  -->
+   <SolidColorBrush x:Key="CardBackground" Color="{StaticResource SystemColorWindowColor}" />
+@@ -900,6 +902,7 @@
+             <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" />
+             <Rectangle x:Name="HighlightBackground" Fill="{DynamicResource CalendarViewItemBackgroundPointerOver}" Opacity="0" RadiusX="99" RadiusY="99" />
+             <ContentPresenter x:Name="NormalText" Margin="5,1,5,1" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" TextBlock.Foreground="{DynamicResource CalendarViewForeground}" />
++            <Path x:Name="BlackoutStrikethrough" Margin="6" Data="M 0,1 L 1,0" IsHitTestVisible="False" Opacity="0" Stretch="Fill" Stroke="{DynamicResource CalendarViewBlackoutStrikethroughBrush}" StrokeThickness="1" />
+             <Rectangle x:Name="DayButtonFocusVisual" IsHitTestVisible="false" RadiusX="1" RadiusY="1" Visibility="Collapsed">
+               <Rectangle.Stroke>
+                 <SolidColorBrush Color="Transparent" />
+@@ -971,6 +974,13 @@
+                   <VisualTransition GeneratedDuration="0" />
+                 </VisualStateGroup.Transitions>
+                 <VisualState Name="Active" />
++                <VisualState Name="Inactive">
++                  <Storyboard>
++                    <ObjectAnimationUsingKeyFrames Storyboard.TargetName="NormalText" Storyboard.TargetProperty="(TextBlock.Foreground)">
++                      <DiscreteObjectKeyFrame KeyTime="0" Value="{DynamicResource CalendarViewOutOfScopeForeground}" />
++                    </ObjectAnimationUsingKeyFrames>
++                  </Storyboard>
++                </VisualState>
+               </VisualStateGroup>
+               <VisualStateGroup Name="DayStates">
+                 <VisualStateGroup.Transitions>
+@@ -988,7 +998,17 @@
+                   </Storyboard>
+                 </VisualState>
+               </VisualStateGroup>
+-              <VisualStateGroup Name="BlackoutDayStates" />
++              <VisualStateGroup Name="BlackoutDayStates">
++                <VisualStateGroup.Transitions>
++                  <VisualTransition GeneratedDuration="0" />
++                </VisualStateGroup.Transitions>
++                <VisualState Name="NormalDay" />
++                <VisualState Name="BlackoutDay">
++                  <Storyboard>
++                    <DoubleAnimation Storyboard.TargetName="BlackoutStrikethrough" Storyboard.TargetProperty="Opacity" To="1" Duration="0" />
++                  </Storyboard>
++                </VisualState>
++              </VisualStateGroup>
+             </VisualStateManager.VisualStateGroups>
+           </Grid>
+         </ControlTemplate>
+@@ -1051,6 +1071,13 @@
+                   <VisualTransition GeneratedDuration="0" />
+                 </VisualStateGroup.Transitions>
+                 <VisualState Name="Active" />
++                <VisualState Name="Inactive">
++                  <Storyboard>
++                    <ObjectAnimationUsingKeyFrames Storyboard.TargetName="NormalText" Storyboard.TargetProperty="(TextBlock.Foreground)">
++                      <DiscreteObjectKeyFrame KeyTime="0" Value="{DynamicResource CalendarViewOutOfScopeForeground}" />
++                    </ObjectAnimationUsingKeyFrames>
++                  </Storyboard>
++                </VisualState>
+               </VisualStateGroup>
+               <VisualStateGroup Name="CalendarButtonFocusStates">
+                 <VisualStateGroup.Transitions>
+diff --git a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.Light.xaml b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.Light.xaml
+index b58c45ef..4b6fd6e4 100644
+--- a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.Light.xaml
++++ b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.Light.xaml
+@@ -422,6 +422,8 @@
+   <SolidColorBrush x:Key="CalendarViewSelectedBorderBrush" Color="{StaticResource SystemAccentColorDark1}" />
+   <SolidColorBrush x:Key="CalendarViewTodayBackground" Color="{StaticResource SystemAccentColorDark1}" />
+   <SolidColorBrush x:Key="CalendarViewTodayForeground" Color="{StaticResource TextOnAccentFillColorPrimary}" />
++  <SolidColorBrush x:Key="CalendarViewOutOfScopeForeground" Color="{StaticResource TextFillColorSecondary}" />
++  <SolidColorBrush x:Key="CalendarViewBlackoutStrikethroughBrush" Color="{StaticResource ControlStrongStrokeColorDefault}" />
+   <SolidColorBrush x:Key="CalendarViewNavigationButtonForeground" Color="{StaticResource TextFillColorSecondary}" />
+   <!--  Card / CardAction / CardColor / CardExpander  -->
+   <SolidColorBrush x:Key="CardBackground" Color="{StaticResource CardBackgroundFillColorDefault}" />
+@@ -1015,6 +1017,7 @@
+             <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" />
+             <Rectangle x:Name="HighlightBackground" Fill="{DynamicResource CalendarViewItemBackgroundPointerOver}" Opacity="0" RadiusX="99" RadiusY="99" />
+             <ContentPresenter x:Name="NormalText" Margin="5,1,5,1" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" TextBlock.Foreground="{DynamicResource CalendarViewForeground}" />
++            <Path x:Name="BlackoutStrikethrough" Margin="6" Data="M 0,1 L 1,0" IsHitTestVisible="False" Opacity="0" Stretch="Fill" Stroke="{DynamicResource CalendarViewBlackoutStrikethroughBrush}" StrokeThickness="1" />
+             <Rectangle x:Name="DayButtonFocusVisual" IsHitTestVisible="false" RadiusX="1" RadiusY="1" Visibility="Collapsed">
+               <Rectangle.Stroke>
+                 <SolidColorBrush Color="Transparent" />
+@@ -1086,6 +1089,13 @@
+                   <VisualTransition GeneratedDuration="0" />
+                 </VisualStateGroup.Transitions>
+                 <VisualState Name="Active" />
++                <VisualState Name="Inactive">
++                  <Storyboard>
++                    <ObjectAnimationUsingKeyFrames Storyboard.TargetName="NormalText" Storyboard.TargetProperty="(TextBlock.Foreground)">
++                      <DiscreteObjectKeyFrame KeyTime="0" Value="{DynamicResource CalendarViewOutOfScopeForeground}" />
++                    </ObjectAnimationUsingKeyFrames>
++                  </Storyboard>
++                </VisualState>
+               </VisualStateGroup>
+               <VisualStateGroup Name="DayStates">
+                 <VisualStateGroup.Transitions>
+@@ -1103,7 +1113,17 @@
+                   </Storyboard>
+                 </VisualState>
+               </VisualStateGroup>
+-              <VisualStateGroup Name="BlackoutDayStates" />
++              <VisualStateGroup Name="BlackoutDayStates">
++                <VisualStateGroup.Transitions>
++                  <VisualTransition GeneratedDuration="0" />
++                </VisualStateGroup.Transitions>
++                <VisualState Name="NormalDay" />
++                <VisualState Name="BlackoutDay">
++                  <Storyboard>
++                    <DoubleAnimation Storyboard.TargetName="BlackoutStrikethrough" Storyboard.TargetProperty="Opacity" To="1" Duration="0" />
++                  </Storyboard>
++                </VisualState>
++              </VisualStateGroup>
+             </VisualStateManager.VisualStateGroups>
+           </Grid>
+         </ControlTemplate>
+@@ -1166,6 +1186,13 @@
+                   <VisualTransition GeneratedDuration="0" />
+                 </VisualStateGroup.Transitions>
+                 <VisualState Name="Active" />
++                <VisualState Name="Inactive">
++                  <Storyboard>
++                    <ObjectAnimationUsingKeyFrames Storyboard.TargetName="NormalText" Storyboard.TargetProperty="(TextBlock.Foreground)">
++                      <DiscreteObjectKeyFrame KeyTime="0" Value="{DynamicResource CalendarViewOutOfScopeForeground}" />
++                    </ObjectAnimationUsingKeyFrames>
++                  </Storyboard>
++                </VisualState>
+               </VisualStateGroup>
+               <VisualStateGroup Name="CalendarButtonFocusStates">
+                 <VisualStateGroup.Transitions>
+diff --git a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.xaml b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.xaml
+index 1c021505..2c12f717 100644
+--- a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.xaml
++++ b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.xaml
+@@ -197,6 +197,7 @@
+             <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" />
+             <Rectangle x:Name="HighlightBackground" Fill="{DynamicResource CalendarViewItemBackgroundPointerOver}" Opacity="0" RadiusX="99" RadiusY="99" />
+             <ContentPresenter x:Name="NormalText" Margin="5,1,5,1" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" TextBlock.Foreground="{DynamicResource CalendarViewForeground}" />
++            <Path x:Name="BlackoutStrikethrough" Margin="6" Data="M 0,1 L 1,0" IsHitTestVisible="False" Opacity="0" Stretch="Fill" Stroke="{DynamicResource CalendarViewBlackoutStrikethroughBrush}" StrokeThickness="1" />
+             <Rectangle x:Name="DayButtonFocusVisual" IsHitTestVisible="false" RadiusX="1" RadiusY="1" Visibility="Collapsed">
+               <Rectangle.Stroke>
+                 <SolidColorBrush Color="Transparent" />
+@@ -268,6 +269,13 @@
+                   <VisualTransition GeneratedDuration="0" />
+                 </VisualStateGroup.Transitions>
+                 <VisualState Name="Active" />
++                <VisualState Name="Inactive">
++                  <Storyboard>
++                    <ObjectAnimationUsingKeyFrames Storyboard.TargetName="NormalText" Storyboard.TargetProperty="(TextBlock.Foreground)">
++                      <DiscreteObjectKeyFrame KeyTime="0" Value="{DynamicResource CalendarViewOutOfScopeForeground}" />
++                    </ObjectAnimationUsingKeyFrames>
++                  </Storyboard>
++                </VisualState>
+               </VisualStateGroup>
+               <VisualStateGroup Name="DayStates">
+                 <VisualStateGroup.Transitions>
+@@ -285,7 +293,17 @@
+                   </Storyboard>
+                 </VisualState>
+               </VisualStateGroup>
+-              <VisualStateGroup Name="BlackoutDayStates" />
++              <VisualStateGroup Name="BlackoutDayStates">
++                <VisualStateGroup.Transitions>
++                  <VisualTransition GeneratedDuration="0" />
++                </VisualStateGroup.Transitions>
++                <VisualState Name="NormalDay" />
++                <VisualState Name="BlackoutDay">
++                  <Storyboard>
++                    <DoubleAnimation Storyboard.TargetName="BlackoutStrikethrough" Storyboard.TargetProperty="Opacity" To="1" Duration="0" />
++                  </Storyboard>
++                </VisualState>
++              </VisualStateGroup>
+             </VisualStateManager.VisualStateGroups>
+           </Grid>
+         </ControlTemplate>
+@@ -348,6 +366,13 @@
+                   <VisualTransition GeneratedDuration="0" />
+                 </VisualStateGroup.Transitions>
+                 <VisualState Name="Active" />
++                <VisualState Name="Inactive">
++                  <Storyboard>
++                    <ObjectAnimationUsingKeyFrames Storyboard.TargetName="NormalText" Storyboard.TargetProperty="(TextBlock.Foreground)">
++                      <DiscreteObjectKeyFrame KeyTime="0" Value="{DynamicResource CalendarViewOutOfScopeForeground}" />
++                    </ObjectAnimationUsingKeyFrames>
++                  </Storyboard>
++                </VisualState>
+               </VisualStateGroup>
+               <VisualStateGroup Name="CalendarButtonFocusStates">
+                 <VisualStateGroup.Transitions>
+-- 
+2.55.0
+

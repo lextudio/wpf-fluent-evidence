@@ -1,0 +1,170 @@
+From ba78651a7a8ec1ed8f838894c82800ee24f97745 Mon Sep 17 00:00:00 2001
+From: Lex Li <support@lextm.com>
+Date: Thu, 10 Dec 2026 01:29:31 -0500
+Subject: [PATCH] [Fluent] Use the disabled colors for a disabled DataGrid
+
+The Disabled state turned the background white in every theme and left the text as it was, so in the Dark theme
+the content could not be read. Use the disabled fill and text brushes, as the other controls do.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ .../Styles/DataGrid.xaml                       | 18 ++++++------------
+ .../Themes/Fluent.Dark.xaml                    | 18 ++++++------------
+ .../Themes/Fluent.HC.xaml                      | 18 ++++++------------
+ .../Themes/Fluent.Light.xaml                   | 18 ++++++------------
+ .../Themes/Fluent.xaml                         | 18 ++++++------------
+ 5 files changed, 30 insertions(+), 60 deletions(-)
+
+diff --git a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Styles/DataGrid.xaml b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Styles/DataGrid.xaml
+index e920ccef..ba596636 100644
+--- a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Styles/DataGrid.xaml
++++ b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Styles/DataGrid.xaml
+@@ -655,19 +655,13 @@
+                             </ScrollViewer.Template>
+                             <ItemsPresenter SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}" />
+                         </ScrollViewer>
+-                        <VisualStateManager.VisualStateGroups>
+-                            <VisualStateGroup x:Name="CommonStates">
+-                                <VisualState x:Name="Disabled">
+-                                    <Storyboard>
+-                                        <ColorAnimationUsingKeyFrames Storyboard.TargetName="border" Storyboard.TargetProperty="(Panel.Background).                       (SolidColorBrush.Color)">
+-                                            <EasingColorKeyFrame KeyTime="0" Value="{DynamicResource ControlLightColor}" />
+-                                        </ColorAnimationUsingKeyFrames>
+-                                    </Storyboard>
+-                                </VisualState>
+-                                <VisualState x:Name="Normal" />
+-                            </VisualStateGroup>
+-                        </VisualStateManager.VisualStateGroups>
+                     </Border>
++                    <ControlTemplate.Triggers>
++                        <Trigger Property="IsEnabled" Value="False">
++                            <Setter TargetName="border" Property="Background" Value="{DynamicResource ControlFillColorDisabledBrush}" />
++                            <Setter Property="Foreground" Value="{DynamicResource TextFillColorDisabledBrush}" />
++                        </Trigger>
++                    </ControlTemplate.Triggers>
+                 </ControlTemplate>
+             </Setter.Value>
+         </Setter>
+diff --git a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.Dark.xaml b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.Dark.xaml
+index 44fd798a..2b865117 100644
+--- a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.Dark.xaml
++++ b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.Dark.xaml
+@@ -2330,19 +2330,13 @@
+               </ScrollViewer.Template>
+               <ItemsPresenter SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}" />
+             </ScrollViewer>
+-            <VisualStateManager.VisualStateGroups>
+-              <VisualStateGroup x:Name="CommonStates">
+-                <VisualState x:Name="Disabled">
+-                  <Storyboard>
+-                    <ColorAnimationUsingKeyFrames Storyboard.TargetName="border" Storyboard.TargetProperty="(Panel.Background).                       (SolidColorBrush.Color)">
+-                      <EasingColorKeyFrame KeyTime="0" Value="{DynamicResource ControlLightColor}" />
+-                    </ColorAnimationUsingKeyFrames>
+-                  </Storyboard>
+-                </VisualState>
+-                <VisualState x:Name="Normal" />
+-              </VisualStateGroup>
+-            </VisualStateManager.VisualStateGroups>
+           </Border>
++          <ControlTemplate.Triggers>
++            <Trigger Property="IsEnabled" Value="False">
++              <Setter TargetName="border" Property="Background" Value="{DynamicResource ControlFillColorDisabledBrush}" />
++              <Setter Property="Foreground" Value="{DynamicResource TextFillColorDisabledBrush}" />
++            </Trigger>
++          </ControlTemplate.Triggers>
+         </ControlTemplate>
+       </Setter.Value>
+     </Setter>
+diff --git a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.HC.xaml b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.HC.xaml
+index 78db46a8..1a66eab0 100644
+--- a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.HC.xaml
++++ b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.HC.xaml
+@@ -2230,19 +2230,13 @@
+               </ScrollViewer.Template>
+               <ItemsPresenter SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}" />
+             </ScrollViewer>
+-            <VisualStateManager.VisualStateGroups>
+-              <VisualStateGroup x:Name="CommonStates">
+-                <VisualState x:Name="Disabled">
+-                  <Storyboard>
+-                    <ColorAnimationUsingKeyFrames Storyboard.TargetName="border" Storyboard.TargetProperty="(Panel.Background).                       (SolidColorBrush.Color)">
+-                      <EasingColorKeyFrame KeyTime="0" Value="{DynamicResource ControlLightColor}" />
+-                    </ColorAnimationUsingKeyFrames>
+-                  </Storyboard>
+-                </VisualState>
+-                <VisualState x:Name="Normal" />
+-              </VisualStateGroup>
+-            </VisualStateManager.VisualStateGroups>
+           </Border>
++          <ControlTemplate.Triggers>
++            <Trigger Property="IsEnabled" Value="False">
++              <Setter TargetName="border" Property="Background" Value="{DynamicResource ControlFillColorDisabledBrush}" />
++              <Setter Property="Foreground" Value="{DynamicResource TextFillColorDisabledBrush}" />
++            </Trigger>
++          </ControlTemplate.Triggers>
+         </ControlTemplate>
+       </Setter.Value>
+     </Setter>
+diff --git a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.Light.xaml b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.Light.xaml
+index b58c45ef..8461c466 100644
+--- a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.Light.xaml
++++ b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.Light.xaml
+@@ -2345,19 +2345,13 @@
+               </ScrollViewer.Template>
+               <ItemsPresenter SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}" />
+             </ScrollViewer>
+-            <VisualStateManager.VisualStateGroups>
+-              <VisualStateGroup x:Name="CommonStates">
+-                <VisualState x:Name="Disabled">
+-                  <Storyboard>
+-                    <ColorAnimationUsingKeyFrames Storyboard.TargetName="border" Storyboard.TargetProperty="(Panel.Background).                       (SolidColorBrush.Color)">
+-                      <EasingColorKeyFrame KeyTime="0" Value="{DynamicResource ControlLightColor}" />
+-                    </ColorAnimationUsingKeyFrames>
+-                  </Storyboard>
+-                </VisualState>
+-                <VisualState x:Name="Normal" />
+-              </VisualStateGroup>
+-            </VisualStateManager.VisualStateGroups>
+           </Border>
++          <ControlTemplate.Triggers>
++            <Trigger Property="IsEnabled" Value="False">
++              <Setter TargetName="border" Property="Background" Value="{DynamicResource ControlFillColorDisabledBrush}" />
++              <Setter Property="Foreground" Value="{DynamicResource TextFillColorDisabledBrush}" />
++            </Trigger>
++          </ControlTemplate.Triggers>
+         </ControlTemplate>
+       </Setter.Value>
+     </Setter>
+diff --git a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.xaml b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.xaml
+index 1c021505..f29eabf0 100644
+--- a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.xaml
++++ b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.xaml
+@@ -1527,19 +1527,13 @@
+               </ScrollViewer.Template>
+               <ItemsPresenter SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}" />
+             </ScrollViewer>
+-            <VisualStateManager.VisualStateGroups>
+-              <VisualStateGroup x:Name="CommonStates">
+-                <VisualState x:Name="Disabled">
+-                  <Storyboard>
+-                    <ColorAnimationUsingKeyFrames Storyboard.TargetName="border" Storyboard.TargetProperty="(Panel.Background).                       (SolidColorBrush.Color)">
+-                      <EasingColorKeyFrame KeyTime="0" Value="{DynamicResource ControlLightColor}" />
+-                    </ColorAnimationUsingKeyFrames>
+-                  </Storyboard>
+-                </VisualState>
+-                <VisualState x:Name="Normal" />
+-              </VisualStateGroup>
+-            </VisualStateManager.VisualStateGroups>
+           </Border>
++          <ControlTemplate.Triggers>
++            <Trigger Property="IsEnabled" Value="False">
++              <Setter TargetName="border" Property="Background" Value="{DynamicResource ControlFillColorDisabledBrush}" />
++              <Setter Property="Foreground" Value="{DynamicResource TextFillColorDisabledBrush}" />
++            </Trigger>
++          </ControlTemplate.Triggers>
+         </ControlTemplate>
+       </Setter.Value>
+     </Setter>
+-- 
+2.55.0
+

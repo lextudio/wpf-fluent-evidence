@@ -1,0 +1,51 @@
+<Window x:Class="FluentEvidence.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Fluent evidence" Width="1000" Height="700" Left="0" Top="0" WindowStartupLocation="Manual" Topmost="True">
+    <DockPanel>
+        <Menu x:Name="MainMenu" DockPanel.Dock="Top" HorizontalAlignment="Left">
+            <MenuItem x:Name="FileItem" Header="_File">
+                <MenuItem x:Name="NestedItem" Header="Nested"><MenuItem Header="One" /><MenuItem Header="Two" /></MenuItem>
+                <MenuItem x:Name="DisabledItem" Header="Disabled item" IsEnabled="False" />
+            </MenuItem>
+        </Menu>
+        <ToolBarTray x:Name="Tray" DockPanel.Dock="Top">
+            <ToolBar x:Name="Tools" Width="140">
+                <Button Content="One" /><Button Content="Two" /><Button Content="Three" /><Button Content="Four" />
+            </ToolBar>
+        </ToolBarTray>
+        <StatusBar x:Name="Status" DockPanel.Dock="Bottom"><StatusBarItem Content="StatusBar" /></StatusBar>
+        <Grid Margin="8">
+            <Grid.RowDefinitions><RowDefinition Height="170" /><RowDefinition /></Grid.RowDefinitions>
+            <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition /></Grid.ColumnDefinitions>
+            <StackPanel Margin="4">
+                <TextBlock Text="Enabled DataGrid" />
+                <DataGrid x:Name="EnabledGrid" AutoGenerateColumns="False" CanUserAddRows="False" Height="140">
+                    <DataGrid.Columns><DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="200" /><DataGridCheckBoxColumn Header="Active" Binding="{Binding Active}" /></DataGrid.Columns>
+                </DataGrid>
+            </StackPanel>
+            <StackPanel Margin="4" Grid.Column="1">
+                <TextBlock Text="Disabled DataGrid" />
+                <DataGrid x:Name="DisabledGrid" IsEnabled="False" AutoGenerateColumns="False" CanUserAddRows="False" Height="140">
+                    <DataGrid.Columns><DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="200" /><DataGridCheckBoxColumn Header="Active" Binding="{Binding Active}" /></DataGrid.Columns>
+                </DataGrid>
+            </StackPanel>
+            <StackPanel x:Name="CalendarPanel" Margin="4" Grid.Row="1" HorizontalAlignment="Left">
+                <TextBlock Text="December 15 to 18 are blackout dates" />
+                <Calendar x:Name="Days" DisplayDate="2026-12-01" HorizontalAlignment="Left">
+                    <Calendar.BlackoutDates><CalendarDateRange Start="2026-12-15" End="2026-12-18" /></Calendar.BlackoutDates>
+                </Calendar>
+            </StackPanel>
+            <StackPanel Margin="4" Grid.Row="1" Grid.Column="1">
+                <TextBlock Text="Popups" />
+                <ComboBox x:Name="Combo" SelectedIndex="2" Width="200" HorizontalAlignment="Left" Margin="0,12">
+                    <ComboBoxItem Content="One" /><ComboBoxItem Content="Two" /><ComboBoxItem Content="Three" /><ComboBoxItem Content="Four" />
+                </ComboBox>
+                <Button x:Name="TipButton" Content="Button with a tooltip" Margin="0,12">
+                    <Button.ToolTip><ToolTip x:Name="Tip" Content="A tooltip" Placement="Bottom" /></Button.ToolTip>
+                </Button>
+                <TextBox x:Name="Box" Text="Box with a context menu" Margin="0,12">
+                    <TextBox.ContextMenu><ContextMenu x:Name="Context" Placement="Bottom"><MenuItem Header="Cut" /><MenuItem Header="Copy" /></ContextMenu></TextBox.ContextMenu>
+                </TextBox>
+            </StackPanel>
+        </Grid>
+    </DockPanel>
+</Window>
