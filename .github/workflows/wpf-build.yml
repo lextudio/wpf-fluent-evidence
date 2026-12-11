@@ -9,7 +9,7 @@ on:
         default: release/10.0
       patch:
         description: File in wpf-patches/ to apply
-        default: combo-touch-v2.patch
+        default: combo-over-selected.patch
 permissions:
   contents: read
 jobs:
