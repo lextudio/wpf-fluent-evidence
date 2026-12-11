@@ -61,3 +61,43 @@ jobs:
             wpf/artifacts/packaging/Release/**
             !**/*.nupkg
           if-no-files-found: warn
+  measure:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: wpf-patched
+          path: wpf-out
+      - name: Publish the app on the installed .NET and on the patched WPF
+        shell: pwsh
+        run: |
+          dotnet publish app -c Release -o stock-app
+          if ($LASTEXITCODE) { throw 'publish failed' }
+          dotnet publish app -c Release -r win-x64 --self-contained -o patched-app
+          if ($LASTEXITCODE) { throw 'self-contained publish failed' }
+          $pkg = Get-ChildItem wpf-out -Recurse -Directory -Filter Microsoft.DotNet.Wpf.GitHub | Select-Object -First 1
+          if (-not $pkg) { throw 'no Microsoft.DotNet.Wpf.GitHub folder in the build output' }
+          Write-Host "package: $($pkg.FullName)"
+          $lib = Join-Path $pkg.FullName 'lib/net10.0'
+          $native = Join-Path $pkg.FullName 'runtimes/win-x64/native'
+          foreach ($dir in $lib, $native) { if (-not (Test-Path $dir)) { throw "missing $dir" } }
+          Get-ChildItem $lib -Filter *.dll | ForEach-Object {
+              $target = Join-Path patched-app $_.Name
+              $before = if (Test-Path $target) { (Get-Item $target).VersionInfo.ProductVersion } else { '(absent)' }
+              Copy-Item $_.FullName $target -Force
+              Write-Host ("{0}: {1} -> {2}" -f $_.Name, $before, (Get-Item $target).VersionInfo.ProductVersion)
+          }
+          Get-ChildItem $native -Filter *.dll | ForEach-Object { Copy-Item $_.FullName (Join-Path patched-app $_.Name) -Force; Write-Host "native: $($_.Name)" }
+      - name: Open the ComboBox by touch
+        shell: pwsh
+        run: |
+          ./eng/collect-combo.ps1 -AppDir stock-app -Label stock
+          ./eng/collect-combo.ps1 -AppDir patched-app -Label patched
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: combo-touch
+          path: out

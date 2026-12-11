@@ -169,6 +169,39 @@ public static class EvidenceActions
     [DevFlowAction("evidence.pointer", Description = "Whether WPF's WM_POINTER input stack was switched on for this process")]
     public static string Pointer() => Json(new { pointer = AppContext.TryGetSwitch(App.PointerSwitch, out bool on) && on });
 
+    [DevFlowAction("evidence.combo-target", Description = "Close the ComboBox drop-down; screen position (device pixels) of the center of the ComboBox")]
+    public static string ComboTarget() => Ui(() =>
+    {
+        W.Combo.IsDropDownOpen = false; W.UpdateLayout();
+        var p = W.Combo.PointToScreen(new Point()); var m = PresentationSource.FromVisual(W.Combo).CompositionTarget.TransformToDevice;
+        return Json(new { x = (int)(p.X + W.Combo.ActualWidth / 2 * m.M11), y = (int)(p.Y + W.Combo.ActualHeight / 2 * m.M22) });
+    });
+
+    [DevFlowAction("evidence.combo-measure", Description = "Layout of the open ComboBox drop-down: where it opens, its width, the height and text offset of each item, and whether WPF noted a touch")]
+    public static string ComboMeasure() => Ui(() =>
+    {
+        var combo = W.Combo; var m = PresentationSource.FromVisual(combo).CompositionTarget.TransformToDevice;
+        var origin = combo.PointToScreen(new Point());
+        var popup = combo.Template.FindName("PART_Popup", combo) as System.Windows.Controls.Primitives.Popup;
+        var child = popup?.Child as FrameworkElement;
+        var childOrigin = child?.PointToScreen(new Point());
+        var byTouch = typeof(ComboBox).GetProperty("IsDropDownOpenedByTouch", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+        return Json(new
+        {
+            presentationFramework = System.Diagnostics.FileVersionInfo.GetVersionInfo(typeof(ComboBox).Assembly.Location).ProductVersion,
+            open = combo.IsDropDownOpen,
+            openedByTouch = byTouch?.GetValue(combo),
+            combo = new { top = origin.Y, height = combo.ActualHeight * m.M22 },
+            popup = child is null ? null : new { left = childOrigin!.Value.X, top = childOrigin.Value.Y, width = child.ActualWidth * m.M11, height = child.ActualHeight * m.M22 },
+            items = Enumerable.Range(0, combo.Items.Count).Select(i => combo.ItemContainerGenerator.ContainerFromIndex(i) as ComboBoxItem).Select(it =>
+            {
+                if (it is null || !it.IsVisible) return null;
+                var text = Find<ContentPresenter>(it).FirstOrDefault();
+                return new { text = it.Content?.ToString(), top = it.PointToScreen(new Point()).Y, height = it.ActualHeight * m.M22, textLeft = text?.TranslatePoint(new Point(), it).X * m.M11, selected = it.IsSelected };
+            }).ToList(),
+        });
+    });
+
     [DevFlowAction("evidence.pan-state", Description = "Vertical offset and selection of each list in the panning window")]
     public static string PanState() => Ui(() => Json(((StackPanel)panWindow!.Content).Children.Cast<ItemsControl>().Select(c => new { type = c.GetType().Name, offset = Find<ScrollViewer>(c).First().VerticalOffset, selected = c is System.Windows.Controls.Primitives.Selector s ? s.SelectedIndex : ((TreeView)c).SelectedItem is null ? -1 : 0 })));
 
