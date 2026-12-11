@@ -71,7 +71,7 @@ ArgumentException: 'DataGridColumnHeadersPresenter' ControlTemplate TargetType d
 
 ## Panning lists with a finger
 
-No issue; proposed change in [`patches/fluent-list-panning.patch`](patches/fluent-list-panning.patch). One finger dragged 200 pixels upward over a ListBox, a ListView and a TreeView of 60 items each ([run 48870000292](https://github.com/lextudio/wpf-fluent-evidence/actions/runs/48870000292)).
+Proposed in [dotnet/wpf#12211](https://github.com/dotnet/wpf/pull/12211) ([`patches/fluent-list-panning.patch`](patches/fluent-list-panning.patch)). One finger dragged 200 pixels upward over a ListBox, a ListView and a TreeView of 60 items each ([run 48870000292](https://github.com/lextudio/wpf-fluent-evidence/actions/runs/48870000292)).
 
 | Now | With the change |
 |---|---|
