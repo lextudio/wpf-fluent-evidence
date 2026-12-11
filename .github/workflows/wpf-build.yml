@@ -14,7 +14,9 @@ permissions:
   contents: read
 jobs:
   build:
-    runs-on: windows-latest
+    # windows-latest now has Visual Studio 2026 (MSVC toolset v145); release/10.0's native projects ask for v143, which
+    # windows-2022 (Visual Studio 2022) has: the first run failed with MSB8052 on every vcxproj.
+    runs-on: windows-2022
     timeout-minutes: 170
     steps:
       - uses: actions/checkout@v4
