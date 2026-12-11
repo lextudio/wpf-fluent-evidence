@@ -1,0 +1,51 @@
+{
+  "pointer": true,
+  "lists": [
+    {
+      "type": "ListBox",
+      "x": 118,
+      "top": 312,
+      "bottom": 112,
+      "panning": "Both",
+      "flicks": false
+    },
+    {
+      "type": "ListView",
+      "x": 338,
+      "top": 312,
+      "bottom": 112,
+      "panning": "Both",
+      "flicks": false
+    },
+    {
+      "type": "TreeView",
+      "x": 558,
+      "top": 312,
+      "bottom": 112,
+      "panning": "Both",
+      "flicks": false
+    }
+  ],
+  "drags": [
+    "ok",
+    "ok",
+    "ok"
+  ],
+  "after": [
+    {
+      "type": "ListBox",
+      "offset": 7,
+      "selected": -1
+    },
+    {
+      "type": "ListView",
+      "offset": 8,
+      "selected": -1
+    },
+    {
+      "type": "TreeView",
+      "offset": 218,
+      "selected": -1
+    }
+  ]
+}

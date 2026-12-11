@@ -69,6 +69,23 @@ Applying `DefaultDataGridCellsPresenterStyle` to a `DataGridCellsPresenter` now 
 ArgumentException: 'DataGridColumnHeadersPresenter' ControlTemplate TargetType does not match templated type 'DataGridCellsPresenter'.
 ```
 
+## Panning lists with a finger
+
+No issue; proposed change in [`patches/fluent-list-panning.patch`](patches/fluent-list-panning.patch). One finger dragged 200 pixels upward over a ListBox, a ListView and a TreeView of 60 items each ([run 48870000292](https://github.com/lextudio/wpf-fluent-evidence/actions/runs/48870000292)).
+
+| Now | With the change |
+|---|---|
+| ![Now](results/pan-light-stock.png) | ![With the change](results/pan-light-fixed.png) |
+
+| | Now | With the change |
+|---|---|---|
+| `ScrollViewer.PanningMode` / `Stylus.IsFlicksEnabled` | `None` / `True` | `Both` / `False` |
+| ListBox | does not scroll, selects an item | scrolls 7 items, selects nothing |
+| ListView | does not scroll | scrolls 8 items, selects nothing |
+| TreeView | does not scroll, selects an item | scrolls 218 pixels, selects nothing |
+
+The finger is injected with `InjectTouchInput` ([`eng/touch.ps1`](eng/touch.ps1)). The build machine has no touch digitizer, so these values come from a process started with `Switch.System.Windows.Input.Stylus.EnablePointerSupport`, where WPF reads touch from `WM_POINTER`. With the default input stack the injected finger arrives only as a mouse there, and no list scrolls with or without the change.
+
 ## Popups
 
 [dotnet/wpf#12201](https://github.com/dotnet/wpf/issues/12201) (shadows) and [dotnet/wpf#12202](https://github.com/dotnet/wpf/issues/12202) (the drop-down opens below the box). No fix yet.
