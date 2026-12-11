@@ -86,6 +86,23 @@ Proposed in [dotnet/wpf#12211](https://github.com/dotnet/wpf/pull/12211) ([`patc
 
 The finger is injected with `InjectTouchInput` ([`eng/touch.ps1`](eng/touch.ps1)). The build machine has no touch digitizer, so these values come from a process started with `Switch.System.Windows.Input.Stylus.EnablePointerSupport`, where WPF reads touch from `WM_POINTER`. With the default input stack the injected finger arrives only as a mouse there, and no list scrolls with or without the change.
 
+## ComboBox drop-down opened by touch
+
+[dotnet/wpf#12203](https://github.com/dotnet/wpf/issues/12203) (no touch layout) and [#12202](https://github.com/dotnet/wpf/issues/12202) (the drop-down does not open over the selected item); changes in [`wpf-patches/combo-touch.patch`](wpf-patches/combo-touch.patch), three commits. One finger tapped the ComboBox ([run 48881204880](https://github.com/lextudio/wpf-fluent-evidence/actions/runs/48881204880)).
+
+| Now | With the changes |
+|---|---|
+| ![Now](results/combo-touch-stock.png) | ![With the changes](results/combo-touch-patched.png) |
+
+| Drop-down (device pixels, 100% scale) | Now | With the changes |
+|---|---|---|
+| Top edge relative to the ComboBox (top 330, height 32) | 363, below the box | 224, the selected item sits over the box |
+| Width of the drop-down (the ComboBox is 200 wide) | 200 | 243 |
+| Height of an item | 37 | 45 |
+| Text offset in an item | 13 | 14 |
+
+The changes are C# and theme XAML, so they were built into WPF: dotnet/wpf `release/10.0` (10.0.17) with the patch, built by [`wpf-build.yml`](.github/workflows/wpf-build.yml) on Windows Server 2022, then copied over a self-contained copy of the app. "Now" is the installed .NET 10.0.15 of the runner, so the two differ in more than the patch; only the ComboBox values above are compared. As with the lists, the finger is injected with `InjectTouchInput` and the process runs with `Switch.System.Windows.Input.Stylus.EnablePointerSupport`; the runner has no touch screen.
+
 ## Popups
 
 [dotnet/wpf#12201](https://github.com/dotnet/wpf/issues/12201) (shadows) and [dotnet/wpf#12202](https://github.com/dotnet/wpf/issues/12202) (the drop-down opens below the box). No fix yet.

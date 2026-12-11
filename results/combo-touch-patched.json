@@ -1,0 +1,94 @@
+{
+  "pointer": true,
+  "tap": "ok",
+  "touch": {
+    "presentationFramework": "10.0.17-ci",
+    "open": true,
+    "openedByTouch": true,
+    "combo": {
+      "top": 330,
+      "height": 32
+    },
+    "popup": {
+      "left": 504,
+      "top": 224,
+      "width": 243,
+      "height": 199.48000000000002
+    },
+    "items": [
+      {
+        "text": "One",
+        "top": 232,
+        "height": 44.620000000000005,
+        "textLeft": 14,
+        "selected": false
+      },
+      {
+        "text": "Two",
+        "top": 278,
+        "height": 44.620000000000005,
+        "textLeft": 14,
+        "selected": false
+      },
+      {
+        "text": "Three",
+        "top": 325,
+        "height": 44.620000000000005,
+        "textLeft": 14,
+        "selected": true
+      },
+      {
+        "text": "Four",
+        "top": 371,
+        "height": 44.620000000000005,
+        "textLeft": 14,
+        "selected": false
+      }
+    ]
+  },
+  "code": {
+    "presentationFramework": "10.0.17-ci",
+    "open": true,
+    "openedByTouch": true,
+    "combo": {
+      "top": 330,
+      "height": 32
+    },
+    "popup": {
+      "left": 504,
+      "top": 224,
+      "width": 243,
+      "height": 199.48000000000002
+    },
+    "items": [
+      {
+        "text": "One",
+        "top": 232,
+        "height": 44.620000000000005,
+        "textLeft": 14,
+        "selected": false
+      },
+      {
+        "text": "Two",
+        "top": 278,
+        "height": 44.620000000000005,
+        "textLeft": 14,
+        "selected": false
+      },
+      {
+        "text": "Three",
+        "top": 325,
+        "height": 44.620000000000005,
+        "textLeft": 14,
+        "selected": true
+      },
+      {
+        "text": "Four",
+        "top": 371,
+        "height": 44.620000000000005,
+        "textLeft": 14,
+        "selected": false
+      }
+    ]
+  }
+}
