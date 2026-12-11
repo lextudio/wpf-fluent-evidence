@@ -9,7 +9,7 @@ on:
         default: release/10.0
       patch:
         description: File in wpf-patches/ to apply
-        default: combo-touch.patch
+        default: combo-touch-v2.patch
 permissions:
   contents: read
 jobs:
