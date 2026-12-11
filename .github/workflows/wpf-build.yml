@@ -1,0 +1,61 @@
+name: Patched WPF build
+# Builds dotnet/wpf with a patch from wpf-patches/ (a change to C# code cannot be tested by putting the theme files on top
+# of the installed .NET, as evidence.yml does). Dispatch only: a full build takes about an hour.
+on:
+  workflow_dispatch:
+    inputs:
+      wpf_ref:
+        description: dotnet/wpf branch
+        default: release/10.0
+      patch:
+        description: File in wpf-patches/ to apply
+        default: combo-touch.patch
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 170
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get dotnet/wpf and apply the patch
+        shell: pwsh
+        env:
+          WPF_REF: ${{ inputs.wpf_ref }}
+          PATCH: ${{ inputs.patch }}
+        run: |
+          git config --global core.autocrlf false
+          git clone --quiet --depth 1 --branch $env:WPF_REF https://github.com/dotnet/wpf.git wpf
+          git -C wpf log -1 --format='%H %cs %s' | Select-Object -First 1
+          git -C wpf apply -C1 --ignore-whitespace (Join-Path $env:GITHUB_WORKSPACE "wpf-patches/$env:PATCH")
+          if ($LASTEXITCODE) { throw "cannot apply $env:PATCH" }
+          git -C wpf status --short
+      - name: Build WPF (x64, Release, with packaging)
+        shell: pwsh
+        working-directory: wpf
+        run: |
+          .\build.cmd -ci -c Release -platform x64 -pack
+          if ($LASTEXITCODE) { throw "the build failed with $LASTEXITCODE" }
+      - name: List what the build produced
+        if: always()
+        shell: pwsh
+        run: |
+          New-Item out -ItemType Directory -Force | Out-Null
+          if (Test-Path wpf/artifacts) { Get-ChildItem wpf/artifacts -Directory | ForEach-Object Name | Set-Content out/artifacts-dirs.txt }
+          if (Test-Path wpf/artifacts/packaging) {
+            Get-ChildItem wpf/artifacts/packaging -Recurse -File | Where-Object { $_.Extension -in '.dll', '.nupkg' } |
+              ForEach-Object { '{0} {1}' -f $_.FullName.Substring("$PWD".Length), $_.Length } | Set-Content out/packaging.txt
+          }
+          if (Test-Path wpf/artifacts/log) { Get-ChildItem wpf/artifacts/log -Recurse -File -Include *.log | Copy-Item -Destination out }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: wpf-build-info
+          path: out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wpf-patched
+          path: |
+            wpf/artifacts/packaging/Release/**
+            !**/*.nupkg
+          if-no-files-found: warn

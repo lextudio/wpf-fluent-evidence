@@ -1,0 +1,1014 @@
+From aa1ea2e4a83059460d853ba92602b072abb0741e Mon Sep 17 00:00:00 2001
+From: Lex Li <support@lextm.com>
+Date: Tue, 8 Dec 2026 13:10:28 -0500
+Subject: [PATCH] Open the Fluent ComboBox drop-down over the selected item, as
+ WinUI does
+
+A non-editable Fluent ComboBox now opens with the selected item (or the first
+item) centred on the box, following WinUI's ArrangePopup and
+GetNonPannablePopupLayout; an editable one opens below, or above when there is
+no room. The Fluent style uses Custom placement and ComboBox supplies the
+placement callback unless the template brings its own.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ .../System/Windows/Controls/ComboBox.cs       | 85 +++++++++++++++++++
+ .../Styles/ComboBox.xaml                      |  7 +-
+ .../Themes/Fluent.Dark.xaml                   |  7 +-
+ .../Themes/Fluent.HC.xaml                     |  7 +-
+ .../Themes/Fluent.Light.xaml                  |  7 +-
+ .../Themes/Fluent.xaml                        |  7 +-
+ 6 files changed, 115 insertions(+), 5 deletions(-)
+
+diff --git a/src/Microsoft.DotNet.Wpf/src/PresentationFramework/System/Windows/Controls/ComboBox.cs b/src/Microsoft.DotNet.Wpf/src/PresentationFramework/System/Windows/Controls/ComboBox.cs
+index cdeae9807..f1c64c42c 100644
+--- a/src/Microsoft.DotNet.Wpf/src/PresentationFramework/System/Windows/Controls/ComboBox.cs
++++ b/src/Microsoft.DotNet.Wpf/src/PresentationFramework/System/Windows/Controls/ComboBox.cs
+@@ -257,6 +257,14 @@ private static void OnIsDropDownOpenChanged(DependencyObject d, DependencyProper
+                         {
+                             cb.NavigateToItem(cb.InternalSelectedInfo, ItemNavigateArgs.Empty, true /* alwaysAtTopOfViewport */);
+                         }
++
++                        // Scrolling the selected item into view does not resize the popup, so a placement that follows
++                        // the item (PlaceDropDown) is computed again once that layout has run.
++                        if (cb._dropDownPopup is { Placement: PlacementMode.Custom } popup &&
++                            cb._dropDownPlacement != null && popup.CustomPopupPlacementCallback == cb._dropDownPlacement)
++                        {
++                            cb.Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(popup.Reposition));
++                        }
+                         return null;
+                     },
+                     comboBox);
+@@ -1654,9 +1662,85 @@ public override void OnApplyTemplate()
+ 
+             _dropDownPopup?.Closed += OnPopupClosed;
+ 
++            // A drop-down whose template leaves Placement to the style (Popup.Placement = Custom, as the Fluent style
++            // sets it) is placed as WinUI places it, unless the template brings a callback of its own.
++            if (_dropDownPopup != null &&
++                DependencyPropertyHelper.GetValueSource(_dropDownPopup, Popup.CustomPopupPlacementCallbackProperty).BaseValueSource == BaseValueSource.Default)
++            {
++                _dropDownPopup.CustomPopupPlacementCallback = _dropDownPlacement ??= PlaceDropDown;
++            }
++
+             Update();
+         }
+ 
++        // WinUI places the drop-down of a non-editable ComboBox so that the selected item (the first item when none is
++        // selected) is centred on the box: ComboBox::ArrangeOverride calls ArrangePopup(!IsEditable()) ("Don't center the
++        // selected item for Editable mode"), and GetNonPannablePopupLayout puts the item at
++        // "cbY + cbHeight/2 - currentItemHeight/2" (microsoft-ui-xaml, ComboBox_Partial.cpp). The popup is then kept inside
++        // the window, which Popup does here by nudging the result onto the screen. An editable ComboBox opens below its box,
++        // or above it when there is no room (GetEditableComboBoxPopupLayout).
++        // Popup has already moved the target by HorizontalOffset and VerticalOffset, and the sizes are in screen units.
++        private CustomPopupPlacement[] PlaceDropDown(Size popupSize, Size targetSize, Point offset)
++        {
++            if (!IsEditable && TryGetDropDownCenterItemMiddle(popupSize, out double itemMiddle))
++            {
++                return new[]
++                {
++                    new CustomPopupPlacement(new Point(0, targetSize.Height / 2 - itemMiddle), PopupPrimaryAxis.None),
++                };
++            }
++
++            return new[]
++            {
++                new CustomPopupPlacement(new Point(0, targetSize.Height), PopupPrimaryAxis.Horizontal),
++                new CustomPopupPlacement(new Point(0, -popupSize.Height), PopupPrimaryAxis.Horizontal),
++            };
++        }
++
++        // The vertical middle of the item WinUI centres on the box, from the top of the popup's child, in the units of
++        // popupSize. Layout offsets only: a render transform (the Fluent open animation slides the list) does not move it.
++        private bool TryGetDropDownCenterItemMiddle(Size popupSize, out double itemMiddle)
++        {
++            itemMiddle = 0;
++            if (_dropDownPopup?.Child is not UIElement child || child.RenderSize.Height <= 0 || popupSize.Height <= 0 || !HasItems)
++            {
++                return false;
++            }
++
++            int index = SelectedIndex;
++            if (index < 0 || index >= Items.Count)
++            {
++                index = 0;
++            }
++
++            if (ItemContainerGenerator.ContainerFromIndex(index) is not UIElement item ||
++                !item.IsArrangeValid || item.RenderSize.Height <= 0)
++            {
++                return false;
++            }
++
++            double top = 0;
++            DependencyObject current = item;
++            while (current != child)
++            {
++                if (current is not Visual visual)
++                {
++                    return false;
++                }
++
++                top += VisualTreeHelper.GetOffset(visual).Y;
++                current = VisualTreeHelper.GetParent(visual);
++                if (current == null)
++                {
++                    return false;
++                }
++            }
++
++            double middle = Math.Clamp(top + item.RenderSize.Height / 2, 0, child.RenderSize.Height);
++            itemMiddle = middle * popupSize.Height / child.RenderSize.Height;
++            return true;
++        }
++
+         internal override void OnTemplateChangedInternal(FrameworkTemplate oldTemplate, FrameworkTemplate newTemplate)
+         {
+             base.OnTemplateChangedInternal(oldTemplate, newTemplate);
+@@ -2024,6 +2108,7 @@ private bool IsWaitingForTextComposition
+ 
+         private TextBox _editableTextBoxSite;
+         private Popup _dropDownPopup;
++        private CustomPopupPlacementCallback _dropDownPlacement;
+         private int _textBoxSelectionStart; // the location of selection before call to TextUpdated.
+         private BitVector32 _cacheValid = new BitVector32(0);   // Condense boolean bits
+         private ItemInfo _highlightedInfo; // info about the ComboBoxItem which is "highlighted"
+diff --git a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Styles/ComboBox.xaml b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Styles/ComboBox.xaml
+index 9acbf2fe4..aa8c66e28 100644
+--- a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Styles/ComboBox.xaml
++++ b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Styles/ComboBox.xaml
+@@ -613,7 +613,12 @@
+         <Setter Property="Padding" Value="{DynamicResource ComboBoxPadding}" />
+         <Setter Property="Border.CornerRadius" Value="{DynamicResource ControlCornerRadius}" />
+         <Setter Property="Popup.PopupAnimation" Value="None" />
+-        <Setter Property="Popup.Placement" Value="Bottom" />
++        <!--
++            WinUI opens a non-editable ComboBox with the selected item centred on the box (ComboBox_Partial.cpp:
++            ArrangePopup(!IsEditable()), "Don't center the selected item for Editable mode"), and an editable one below
++            it. Custom placement lets ComboBox place the drop-down that way (ComboBox.PlaceDropDown).
++        -->
++        <Setter Property="Popup.Placement" Value="Custom" />
+         <Setter Property="SnapsToDevicePixels" Value="True" />
+         <Setter Property="OverridesDefaultStyle" Value="True" />
+         <Setter Property="Template" Value="{StaticResource DefaultComboBoxTemplate}"/>
+diff --git a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.Dark.xaml b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.Dark.xaml
+index ab348520b..2409c456c 100644
+--- a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.Dark.xaml
++++ b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.Dark.xaml
+@@ -1842,7 +1842,12 @@
+     <Setter Property="Padding" Value="{DynamicResource ComboBoxPadding}" />
+     <Setter Property="Border.CornerRadius" Value="{DynamicResource ControlCornerRadius}" />
+     <Setter Property="Popup.PopupAnimation" Value="None" />
+-    <Setter Property="Popup.Placement" Value="Bottom" />
++    <!--
++            WinUI opens a non-editable ComboBox with the selected item centred on the box (ComboBox_Partial.cpp:
++            ArrangePopup(!IsEditable()), "Don't center the selected item for Editable mode"), and an editable one below
++            it. Custom placement lets ComboBox place the drop-down that way (ComboBox.PlaceDropDown).
++        -->
++    <Setter Property="Popup.Placement" Value="Custom" />
+     <Setter Property="SnapsToDevicePixels" Value="True" />
+     <Setter Property="OverridesDefaultStyle" Value="True" />
+     <Setter Property="Template" Value="{StaticResource DefaultComboBoxTemplate}" />
+diff --git a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.HC.xaml b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.HC.xaml
+index 7685ce0b1..497c5d5e4 100644
+--- a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.HC.xaml
++++ b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.HC.xaml
+@@ -1742,7 +1742,12 @@
+     <Setter Property="Padding" Value="{DynamicResource ComboBoxPadding}" />
+     <Setter Property="Border.CornerRadius" Value="{DynamicResource ControlCornerRadius}" />
+     <Setter Property="Popup.PopupAnimation" Value="None" />
+-    <Setter Property="Popup.Placement" Value="Bottom" />
++    <!--
++            WinUI opens a non-editable ComboBox with the selected item centred on the box (ComboBox_Partial.cpp:
++            ArrangePopup(!IsEditable()), "Don't center the selected item for Editable mode"), and an editable one below
++            it. Custom placement lets ComboBox place the drop-down that way (ComboBox.PlaceDropDown).
++        -->
++    <Setter Property="Popup.Placement" Value="Custom" />
+     <Setter Property="SnapsToDevicePixels" Value="True" />
+     <Setter Property="OverridesDefaultStyle" Value="True" />
+     <Setter Property="Template" Value="{StaticResource DefaultComboBoxTemplate}" />
+diff --git a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.Light.xaml b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.Light.xaml
+index 89528ad3d..35d7977c4 100644
+--- a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.Light.xaml
++++ b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.Light.xaml
+@@ -1857,7 +1857,12 @@
+     <Setter Property="Padding" Value="{DynamicResource ComboBoxPadding}" />
+     <Setter Property="Border.CornerRadius" Value="{DynamicResource ControlCornerRadius}" />
+     <Setter Property="Popup.PopupAnimation" Value="None" />
+-    <Setter Property="Popup.Placement" Value="Bottom" />
++    <!--
++            WinUI opens a non-editable ComboBox with the selected item centred on the box (ComboBox_Partial.cpp:
++            ArrangePopup(!IsEditable()), "Don't center the selected item for Editable mode"), and an editable one below
++            it. Custom placement lets ComboBox place the drop-down that way (ComboBox.PlaceDropDown).
++        -->
++    <Setter Property="Popup.Placement" Value="Custom" />
+     <Setter Property="SnapsToDevicePixels" Value="True" />
+     <Setter Property="OverridesDefaultStyle" Value="True" />
+     <Setter Property="Template" Value="{StaticResource DefaultComboBoxTemplate}" />
+diff --git a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.xaml b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.xaml
+index db7bea0d0..2594e1f0b 100644
+--- a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.xaml
++++ b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.xaml
+@@ -1039,7 +1039,12 @@
+     <Setter Property="Padding" Value="{DynamicResource ComboBoxPadding}" />
+     <Setter Property="Border.CornerRadius" Value="{DynamicResource ControlCornerRadius}" />
+     <Setter Property="Popup.PopupAnimation" Value="None" />
+-    <Setter Property="Popup.Placement" Value="Bottom" />
++    <!--
++            WinUI opens a non-editable ComboBox with the selected item centred on the box (ComboBox_Partial.cpp:
++            ArrangePopup(!IsEditable()), "Don't center the selected item for Editable mode"), and an editable one below
++            it. Custom placement lets ComboBox place the drop-down that way (ComboBox.PlaceDropDown).
++        -->
++    <Setter Property="Popup.Placement" Value="Custom" />
+     <Setter Property="SnapsToDevicePixels" Value="True" />
+     <Setter Property="OverridesDefaultStyle" Value="True" />
+     <Setter Property="Template" Value="{StaticResource DefaultComboBoxTemplate}" />
+-- 
+2.55.0
+
+From 200308eca21203fe171893d55c140fd5d3648e04 Mon Sep 17 00:00:00 2001
+From: Lex Li <support@lextm.com>
+Date: Tue, 8 Dec 2026 13:11:18 -0500
+Subject: [PATCH] Use WinUI's ComboBoxMinHeight in the Fluent theme
+
+The resource was 24 where WinUI's is 32. No Fluent style uses it (the ComboBox
+takes its 32 from TextControlThemeMinHeight), so only apps that reference the
+key see the change.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ .../PresentationFramework.Fluent/Resources/Variables.xaml     | 4 +++-
+ .../PresentationFramework.Fluent/Themes/Fluent.Dark.xaml      | 4 +++-
+ .../Themes/PresentationFramework.Fluent/Themes/Fluent.HC.xaml | 4 +++-
+ .../PresentationFramework.Fluent/Themes/Fluent.Light.xaml     | 4 +++-
+ .../Themes/PresentationFramework.Fluent/Themes/Fluent.xaml    | 4 +++-
+ 5 files changed, 15 insertions(+), 5 deletions(-)
+
+diff --git a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Resources/Variables.xaml b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Resources/Variables.xaml
+index bc425afe8..9db355de8 100644
+--- a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Resources/Variables.xaml
++++ b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Resources/Variables.xaml
+@@ -44,7 +44,9 @@
+     <Thickness x:Key="DatePickerHostMonthPadding">9,0,0,1</Thickness>
+     <Thickness x:Key="TextControlErrorBorderPadding">1</Thickness>
+ 
+-    <system:Double x:Key="ComboBoxMinHeight">24</system:Double>
++    <!-- WinUI: <x:Double x:Key="ComboBoxMinHeight">32</x:Double> (ComboBox_themeresources.xaml), the same as
++         TextControlThemeMinHeight, which the Fluent ComboBox style uses for its MinHeight. -->
++    <system:Double x:Key="ComboBoxMinHeight">32</system:Double>
+     <system:Double x:Key="NavigationViewItemOnLeftMinHeight">32</system:Double>
+ 
+ </ResourceDictionary>
+diff --git a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.Dark.xaml b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.Dark.xaml
+index 2409c456c..42c5e6e43 100644
+--- a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.Dark.xaml
++++ b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.Dark.xaml
+@@ -87,7 +87,9 @@
+   <Thickness x:Key="DatePickerHostPadding">0,1,0,2</Thickness>
+   <Thickness x:Key="DatePickerHostMonthPadding">9,0,0,1</Thickness>
+   <Thickness x:Key="TextControlErrorBorderPadding">1</Thickness>
+-  <system:Double x:Key="ComboBoxMinHeight">24</system:Double>
++  <!-- WinUI: <x:Double x:Key="ComboBoxMinHeight">32</x:Double> (ComboBox_themeresources.xaml), the same as
++         TextControlThemeMinHeight, which the Fluent ComboBox style uses for its MinHeight. -->
++  <system:Double x:Key="ComboBoxMinHeight">32</system:Double>
+   <system:Double x:Key="NavigationViewItemOnLeftMinHeight">32</system:Double>
+   <!--
+         Microsoft UI XAML
+diff --git a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.HC.xaml b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.HC.xaml
+index 497c5d5e4..d3ad2b85b 100644
+--- a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.HC.xaml
++++ b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.HC.xaml
+@@ -87,7 +87,9 @@
+   <Thickness x:Key="DatePickerHostPadding">0,1,0,2</Thickness>
+   <Thickness x:Key="DatePickerHostMonthPadding">9,0,0,1</Thickness>
+   <Thickness x:Key="TextControlErrorBorderPadding">1</Thickness>
+-  <system:Double x:Key="ComboBoxMinHeight">24</system:Double>
++  <!-- WinUI: <x:Double x:Key="ComboBoxMinHeight">32</x:Double> (ComboBox_themeresources.xaml), the same as
++         TextControlThemeMinHeight, which the Fluent ComboBox style uses for its MinHeight. -->
++  <system:Double x:Key="ComboBoxMinHeight">32</system:Double>
+   <system:Double x:Key="NavigationViewItemOnLeftMinHeight">32</system:Double>
+   <!--
+         Microsoft UI XAML
+diff --git a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.Light.xaml b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.Light.xaml
+index 35d7977c4..74057c500 100644
+--- a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.Light.xaml
++++ b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.Light.xaml
+@@ -87,7 +87,9 @@
+   <Thickness x:Key="DatePickerHostPadding">0,1,0,2</Thickness>
+   <Thickness x:Key="DatePickerHostMonthPadding">9,0,0,1</Thickness>
+   <Thickness x:Key="TextControlErrorBorderPadding">1</Thickness>
+-  <system:Double x:Key="ComboBoxMinHeight">24</system:Double>
++  <!-- WinUI: <x:Double x:Key="ComboBoxMinHeight">32</x:Double> (ComboBox_themeresources.xaml), the same as
++         TextControlThemeMinHeight, which the Fluent ComboBox style uses for its MinHeight. -->
++  <system:Double x:Key="ComboBoxMinHeight">32</system:Double>
+   <system:Double x:Key="NavigationViewItemOnLeftMinHeight">32</system:Double>
+   <!--
+         Microsoft UI XAML
+diff --git a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.xaml b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.xaml
+index 2594e1f0b..8097dafb7 100644
+--- a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.xaml
++++ b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.xaml
+@@ -87,7 +87,9 @@
+   <Thickness x:Key="DatePickerHostPadding">0,1,0,2</Thickness>
+   <Thickness x:Key="DatePickerHostMonthPadding">9,0,0,1</Thickness>
+   <Thickness x:Key="TextControlErrorBorderPadding">1</Thickness>
+-  <system:Double x:Key="ComboBoxMinHeight">24</system:Double>
++  <!-- WinUI: <x:Double x:Key="ComboBoxMinHeight">32</x:Double> (ComboBox_themeresources.xaml), the same as
++         TextControlThemeMinHeight, which the Fluent ComboBox style uses for its MinHeight. -->
++  <system:Double x:Key="ComboBoxMinHeight">32</system:Double>
+   <system:Double x:Key="NavigationViewItemOnLeftMinHeight">32</system:Double>
+   <Thickness x:Key="ButtonPadding">11,5,11,6</Thickness>
+   <Thickness x:Key="ButtonBorderThemeThickness">1</Thickness>
+-- 
+2.55.0
+
+From 6ec787c1167f7462bad519d09a63b0a2359a240d Mon Sep 17 00:00:00 2001
+From: Lex Li <support@lextm.com>
+Date: Tue, 8 Dec 2026 13:40:39 -0500
+Subject: [PATCH] Lay out the Fluent ComboBox drop-down for touch when touch
+ opened it, as WinUI does
+
+When touch opens the drop-down, the items go to the InputModeStates/TouchInputMode
+visual state. That state gives them WinUI's ComboBoxItemThemeTouchPadding
+(11,11,11,13), and the list gets ComboBoxPopupThemeTouchMinWidth (240) in place of
+the default 80. The ComboBox records whether the press that opened it came from
+touch: either a TouchDown preceded the promoted mouse press, or the press carried a
+StylusDevice.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ .../System/Windows/Controls/ComboBox.cs       | 61 +++++++++++++++++++
+ .../System/Windows/Controls/ComboBoxItem.cs   | 11 ++++
+ .../System/Windows/Controls/VisualStates.cs   | 20 ++++++
+ .../Styles/ComboBox.xaml                      | 59 +++++++++++++++++-
+ .../Themes/Fluent.Dark.xaml                   | 55 ++++++++++++++++-
+ .../Themes/Fluent.HC.xaml                     | 55 ++++++++++++++++-
+ .../Themes/Fluent.Light.xaml                  | 55 ++++++++++++++++-
+ .../Themes/Fluent.xaml                        | 55 ++++++++++++++++-
+ 8 files changed, 361 insertions(+), 10 deletions(-)
+
+diff --git a/src/Microsoft.DotNet.Wpf/src/PresentationFramework/System/Windows/Controls/ComboBox.cs b/src/Microsoft.DotNet.Wpf/src/PresentationFramework/System/Windows/Controls/ComboBox.cs
+index f1c64c42c..79b694405 100644
+--- a/src/Microsoft.DotNet.Wpf/src/PresentationFramework/System/Windows/Controls/ComboBox.cs
++++ b/src/Microsoft.DotNet.Wpf/src/PresentationFramework/System/Windows/Controls/ComboBox.cs
+@@ -216,6 +216,8 @@ private static void OnIsDropDownOpenChanged(DependencyObject d, DependencyProper
+ 
+             if (newValue)
+             {
++                comboBox.SetDropDownOpenedByTouch(comboBox._pressedByTouch);
++
+                 // When the drop down opens, take capture
+                 Mouse.Capture(comboBox, CaptureMode.SubTree);
+ 
+@@ -1016,6 +1018,11 @@ internal override void ChangeVisualState(bool useTransitions)
+                 VisualStateManager.GoToState(this, VisualStates.StateUneditable, useTransitions);
+             }
+ 
++            // Input Mode States Group
++            VisualStateManager.GoToState(this,
++                _dropDownOpenedByTouch ? VisualStates.StateTouchInputMode : VisualStates.StateInputModeDefault,
++                useTransitions);
++
+             base.ChangeVisualState(useTransitions);
+         }
+ 
+@@ -1320,6 +1327,53 @@ private void Initialize()
+             CanSelectMultiple = false;
+         }
+ 
++        // WinUI remembers which input opened the drop-down (ComboBox_Partial.cpp, m_inputDeviceTypeUsedToOpen: Touch when
++        // the pointer that pressed the box was a touch) and lays the drop-down out for touch then. A touch reaches WPF as a
++        // touch first and as a (promoted) mouse press after it, which on some hosts carries no StylusDevice: so the press
++        // that follows a touch on this ComboBox is a touch press, and a mouse press with no touch before it is not.
++        /// <summary>
++        ///     Notes a touch on the ComboBox, so that the press it promotes counts as a touch press.
++        /// </summary>
++        protected override void OnPreviewTouchDown(TouchEventArgs e)
++        {
++            base.OnPreviewTouchDown(e);
++            _touchSincePress = true;
++        }
++
++        /// <summary>
++        ///     Notes whether this press came from touch, for the layout of a drop-down it opens.
++        /// </summary>
++        protected override void OnPreviewMouseDown(MouseButtonEventArgs e)
++        {
++            _pressedByTouch = _touchSincePress || e.StylusDevice != null;
++            _touchSincePress = false;
++            base.OnPreviewMouseDown(e);
++        }
++
++        // Whether the open drop-down was opened by touch: WinUI then puts its items in TouchInputMode
++        // (ComboBoxItemThemeTouchPadding) and gives the list ComboBoxPopupThemeTouchMinWidth ("Query ComboBox Popup
++        // MinWidth, given the input mode", ComboBox::UpdateTemplateSettings). The Fluent templates have the same states.
++        internal bool IsDropDownOpenedByTouch => _dropDownOpenedByTouch;
++
++        private void SetDropDownOpenedByTouch(bool openedByTouch)
++        {
++            if (_dropDownOpenedByTouch == openedByTouch)
++            {
++                return;
++            }
++
++            _dropDownOpenedByTouch = openedByTouch;
++
++            // The items already made keep their template between openings: move them to the new input mode.
++            for (int i = 0; i < Items.Count; i++)
++            {
++                if (ItemContainerGenerator.ContainerFromIndex(i) is ComboBoxItem item)
++                {
++                    item.UpdateVisualState(false);
++                }
++            }
++        }
++
+         /// <summary>
+         ///     An event reporting a key was pressed
+         /// </summary>
+@@ -1342,6 +1396,10 @@ protected override void OnKeyDown(KeyEventArgs e)
+ 
+         private void KeyDownHandler(KeyEventArgs e)
+         {
++            // A drop-down opened from the keyboard is not a touch one.
++            _pressedByTouch = false;
++            _touchSincePress = false;
++
+             bool handled = false;
+             Key key = e.Key;
+ 
+@@ -2108,6 +2166,9 @@ private bool IsWaitingForTextComposition
+ 
+         private TextBox _editableTextBoxSite;
+         private Popup _dropDownPopup;
++        private bool _touchSincePress;
++        private bool _pressedByTouch;
++        private bool _dropDownOpenedByTouch;
+         private CustomPopupPlacementCallback _dropDownPlacement;
+         private int _textBoxSelectionStart; // the location of selection before call to TextUpdated.
+         private BitVector32 _cacheValid = new BitVector32(0);   // Condense boolean bits
+diff --git a/src/Microsoft.DotNet.Wpf/src/PresentationFramework/System/Windows/Controls/ComboBoxItem.cs b/src/Microsoft.DotNet.Wpf/src/PresentationFramework/System/Windows/Controls/ComboBoxItem.cs
+index 4fa9200e1..c4b04b6dd 100644
+--- a/src/Microsoft.DotNet.Wpf/src/PresentationFramework/System/Windows/Controls/ComboBoxItem.cs
++++ b/src/Microsoft.DotNet.Wpf/src/PresentationFramework/System/Windows/Controls/ComboBoxItem.cs
+@@ -188,6 +188,17 @@ protected override void OnGotKeyboardFocus(KeyboardFocusChangedEventArgs e)
+ 
+         #region Implementation
+ 
++        // WinUI gives the items of a drop-down opened by touch more room: they go to TouchInputMode, whose storyboard sets
++        // the content margin to ComboBoxItemThemeTouchPadding (ComboBox_themeresources.xaml, "InputModeStates").
++        internal override void ChangeVisualState(bool useTransitions)
++        {
++            VisualStateManager.GoToState(this,
++                ParentComboBox is { IsDropDownOpenedByTouch: true } ? VisualStates.StateTouchInputMode : VisualStates.StateInputModeDefault,
++                useTransitions);
++
++            base.ChangeVisualState(useTransitions);
++        }
++
+         private ComboBox ParentComboBox
+         {
+             get
+diff --git a/src/Microsoft.DotNet.Wpf/src/PresentationFramework/System/Windows/Controls/VisualStates.cs b/src/Microsoft.DotNet.Wpf/src/PresentationFramework/System/Windows/Controls/VisualStates.cs
+index b09370b61..8751a7520 100644
+--- a/src/Microsoft.DotNet.Wpf/src/PresentationFramework/System/Windows/Controls/VisualStates.cs
++++ b/src/Microsoft.DotNet.Wpf/src/PresentationFramework/System/Windows/Controls/VisualStates.cs
+@@ -235,6 +235,26 @@ internal static class VisualStates
+         public const string GroupEdit = "EditStates";
+         #endregion GroupEdit
+ 
++        #region GroupInputMode
++        // WinUI's ComboBoxItem states for the input that opened the drop-down (ComboBox_themeresources.xaml,
++        // VisualStateGroup "InputModeStates").
++
++        /// <summary>
++        /// The drop-down was not opened by touch
++        /// </summary>
++        public const string StateInputModeDefault = "InputModeDefault";
++
++        /// <summary>
++        /// The drop-down was opened by touch
++        /// </summary>
++        public const string StateTouchInputMode = "TouchInputMode";
++
++        /// <summary>
++        /// Input mode state group
++        /// </summary>
++        public const string GroupInputMode = "InputModeStates";
++        #endregion GroupInputMode
++
+         #region GroupActive
+         /// <summary>
+         /// Active state
+diff --git a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Styles/ComboBox.xaml b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Styles/ComboBox.xaml
+index aa8c66e28..c2055af9d 100644
+--- a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Styles/ComboBox.xaml
++++ b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Styles/ComboBox.xaml
+@@ -31,6 +31,15 @@
+ 
+     <Thickness x:Key="ComboBoxItemMargin">3,2,3,0</Thickness>
+     <Thickness x:Key="ComboBoxItemContentMargin">10,8,8,8</Thickness>
++    <!--
++        WinUI (ComboBox_themeresources.xaml): a drop-down opened by touch gives its items
++        <Thickness x:Key="ComboBoxItemThemeTouchPadding">11,11,11,13</Thickness> and its list
++        <x:Double x:Key="ComboBoxPopupThemeTouchMinWidth">240</x:Double>, against
++        <x:Double x:Key="ComboBoxPopupThemeMinWidth">80</x:Double> otherwise.
++    -->
++    <Thickness x:Key="ComboBoxItemThemeTouchPadding">11,11,11,13</Thickness>
++    <system:Double x:Key="ComboBoxPopupThemeMinWidth">80</system:Double>
++    <system:Double x:Key="ComboBoxPopupThemeTouchMinWidth">240</system:Double>
+ 
+     <Style x:Key="DefaultComboBoxTextBoxStyle" TargetType="{x:Type TextBox}">
+         <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+@@ -141,6 +150,20 @@
+             <Setter.Value>
+                 <ControlTemplate TargetType="{x:Type ComboBoxItem}">
+                     <Grid>
++                        <!-- WinUI's ComboBoxItem "InputModeStates": TouchInputMode sets the content margin to
++                             ComboBoxItemThemeTouchPadding when the drop-down was opened by touch. -->
++                        <VisualStateManager.VisualStateGroups>
++                            <VisualStateGroup x:Name="InputModeStates">
++                                <VisualState x:Name="InputModeDefault" />
++                                <VisualState x:Name="TouchInputMode">
++                                    <Storyboard>
++                                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="PART_ContentPresenter" Storyboard.TargetProperty="Margin">
++                                            <DiscreteObjectKeyFrame KeyTime="0" Value="{StaticResource ComboBoxItemThemeTouchPadding}" />
++                                        </ObjectAnimationUsingKeyFrames>
++                                    </Storyboard>
++                                </VisualState>
++                            </VisualStateGroup>
++                        </VisualStateManager.VisualStateGroups>
+                         <Border
+                             Name="ContentBorder"
+                             Margin="{TemplateBinding Margin}"
+@@ -186,6 +209,20 @@
+ 
+     <ControlTemplate x:Key="DefaultComboBoxTemplate" TargetType="{x:Type ComboBox}">
+         <Grid x:Name="LayoutGrid">
++            <!-- WinUI sizes the list for the input that opened it: ComboBoxPopupThemeTouchMinWidth after a touch,
++                 ComboBoxPopupThemeMinWidth otherwise (ComboBox::UpdateTemplateSettings, DropDownContentMinWidth). -->
++            <VisualStateManager.VisualStateGroups>
++                <VisualStateGroup x:Name="InputModeStates">
++                    <VisualState x:Name="InputModeDefault" />
++                    <VisualState x:Name="TouchInputMode">
++                        <Storyboard>
++                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="DropDownScrollViewer" Storyboard.TargetProperty="MinWidth">
++                                <DiscreteObjectKeyFrame KeyTime="0" Value="{StaticResource ComboBoxPopupThemeTouchMinWidth}" />
++                            </ObjectAnimationUsingKeyFrames>
++                        </Storyboard>
++                    </VisualState>
++                </VisualStateGroup>
++            </VisualStateManager.VisualStateGroups>
+             <Grid.ColumnDefinitions>
+                 <ColumnDefinition Width="*" />
+                 <ColumnDefinition Width="38" />
+@@ -264,7 +301,9 @@
+                         <TranslateTransform />
+                     </Border.RenderTransform>
+                     <Grid>
+-                        <ScrollViewer MaxHeight="{TemplateBinding MaxDropDownHeight}"
++                        <ScrollViewer x:Name="DropDownScrollViewer"
++                                      MinWidth="{StaticResource ComboBoxPopupThemeMinWidth}"
++                                      MaxHeight="{TemplateBinding MaxDropDownHeight}"
+                                       SnapsToDevicePixels="True"
+                                       HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}"
+                                       VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}"
+@@ -381,6 +420,20 @@
+ 
+     <ControlTemplate x:Key="EditableComboBoxTemplate" TargetType="{x:Type ComboBox}">
+         <Grid x:Name="LayoutGrid">
++            <!-- WinUI sizes the list for the input that opened it: ComboBoxPopupThemeTouchMinWidth after a touch,
++                 ComboBoxPopupThemeMinWidth otherwise (ComboBox::UpdateTemplateSettings, DropDownContentMinWidth). -->
++            <VisualStateManager.VisualStateGroups>
++                <VisualStateGroup x:Name="InputModeStates">
++                    <VisualState x:Name="InputModeDefault" />
++                    <VisualState x:Name="TouchInputMode">
++                        <Storyboard>
++                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="DropDownScrollViewer" Storyboard.TargetProperty="MinWidth">
++                                <DiscreteObjectKeyFrame KeyTime="0" Value="{StaticResource ComboBoxPopupThemeTouchMinWidth}" />
++                            </ObjectAnimationUsingKeyFrames>
++                        </Storyboard>
++                    </VisualState>
++                </VisualStateGroup>
++            </VisualStateManager.VisualStateGroups>
+             <Grid.ColumnDefinitions>
+                 <ColumnDefinition Width="*" />
+                 <ColumnDefinition Width="38" />
+@@ -464,7 +517,9 @@
+                         <TranslateTransform />
+                     </Border.RenderTransform>
+                     <Grid>
+-                        <ScrollViewer MaxHeight="{TemplateBinding MaxDropDownHeight}"
++                        <ScrollViewer x:Name="DropDownScrollViewer"
++                                      MinWidth="{StaticResource ComboBoxPopupThemeMinWidth}"
++                                      MaxHeight="{TemplateBinding MaxDropDownHeight}"
+                                       SnapsToDevicePixels="True"
+                                       HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}"
+                                       VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}"
+diff --git a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.Dark.xaml b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.Dark.xaml
+index 42c5e6e43..9e4317015 100644
+--- a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.Dark.xaml
++++ b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.Dark.xaml
+@@ -1479,6 +1479,15 @@
+   <CornerRadius x:Key="ComboBoxDropDownButtonBackgroundCornerRadius">4</CornerRadius>
+   <Thickness x:Key="ComboBoxItemMargin">3,2,3,0</Thickness>
+   <Thickness x:Key="ComboBoxItemContentMargin">10,8,8,8</Thickness>
++  <!--
++        WinUI (ComboBox_themeresources.xaml): a drop-down opened by touch gives its items
++        <Thickness x:Key="ComboBoxItemThemeTouchPadding">11,11,11,13</Thickness> and its list
++        <x:Double x:Key="ComboBoxPopupThemeTouchMinWidth">240</x:Double>, against
++        <x:Double x:Key="ComboBoxPopupThemeMinWidth">80</x:Double> otherwise.
++    -->
++  <Thickness x:Key="ComboBoxItemThemeTouchPadding">11,11,11,13</Thickness>
++  <system:Double x:Key="ComboBoxPopupThemeMinWidth">80</system:Double>
++  <system:Double x:Key="ComboBoxPopupThemeTouchMinWidth">240</system:Double>
+   <Style x:Key="DefaultComboBoxTextBoxStyle" TargetType="{x:Type TextBox}">
+     <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+     <Setter Property="ContextMenu" Value="{DynamicResource DefaultControlContextMenu}" />
+@@ -1560,6 +1569,20 @@
+       <Setter.Value>
+         <ControlTemplate TargetType="{x:Type ComboBoxItem}">
+           <Grid>
++            <!-- WinUI's ComboBoxItem "InputModeStates": TouchInputMode sets the content margin to
++                             ComboBoxItemThemeTouchPadding when the drop-down was opened by touch. -->
++            <VisualStateManager.VisualStateGroups>
++              <VisualStateGroup x:Name="InputModeStates">
++                <VisualState x:Name="InputModeDefault" />
++                <VisualState x:Name="TouchInputMode">
++                  <Storyboard>
++                    <ObjectAnimationUsingKeyFrames Storyboard.TargetName="PART_ContentPresenter" Storyboard.TargetProperty="Margin">
++                      <DiscreteObjectKeyFrame KeyTime="0" Value="{StaticResource ComboBoxItemThemeTouchPadding}" />
++                    </ObjectAnimationUsingKeyFrames>
++                  </Storyboard>
++                </VisualState>
++              </VisualStateGroup>
++            </VisualStateManager.VisualStateGroups>
+             <Border Name="ContentBorder" Margin="{TemplateBinding Margin}" Padding="0" VerticalAlignment="Stretch" CornerRadius="{TemplateBinding Border.CornerRadius}" SnapsToDevicePixels="True">
+               <Grid>
+                 <ContentPresenter x:Name="PART_ContentPresenter" Margin="{TemplateBinding Padding}" VerticalAlignment="Center" />
+@@ -1585,6 +1608,20 @@
+   </Style>
+   <ControlTemplate x:Key="DefaultComboBoxTemplate" TargetType="{x:Type ComboBox}">
+     <Grid x:Name="LayoutGrid">
++      <!-- WinUI sizes the list for the input that opened it: ComboBoxPopupThemeTouchMinWidth after a touch,
++                 ComboBoxPopupThemeMinWidth otherwise (ComboBox::UpdateTemplateSettings, DropDownContentMinWidth). -->
++      <VisualStateManager.VisualStateGroups>
++        <VisualStateGroup x:Name="InputModeStates">
++          <VisualState x:Name="InputModeDefault" />
++          <VisualState x:Name="TouchInputMode">
++            <Storyboard>
++              <ObjectAnimationUsingKeyFrames Storyboard.TargetName="DropDownScrollViewer" Storyboard.TargetProperty="MinWidth">
++                <DiscreteObjectKeyFrame KeyTime="0" Value="{StaticResource ComboBoxPopupThemeTouchMinWidth}" />
++              </ObjectAnimationUsingKeyFrames>
++            </Storyboard>
++          </VisualState>
++        </VisualStateGroup>
++      </VisualStateManager.VisualStateGroups>
+       <Grid.ColumnDefinitions>
+         <ColumnDefinition Width="*" />
+         <ColumnDefinition Width="38" />
+@@ -1616,7 +1653,7 @@
+               <TranslateTransform />
+             </Border.RenderTransform>
+             <Grid>
+-              <ScrollViewer MaxHeight="{TemplateBinding MaxDropDownHeight}" SnapsToDevicePixels="True" HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}" VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}" TextElement.FontSize="{TemplateBinding FontSize}" TextElement.FontWeight="{TemplateBinding FontWeight}" TextElement.Foreground="{TemplateBinding Foreground}">
++              <ScrollViewer x:Name="DropDownScrollViewer" MinWidth="{StaticResource ComboBoxPopupThemeMinWidth}" MaxHeight="{TemplateBinding MaxDropDownHeight}" SnapsToDevicePixels="True" HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}" VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}" TextElement.FontSize="{TemplateBinding FontSize}" TextElement.FontWeight="{TemplateBinding FontWeight}" TextElement.Foreground="{TemplateBinding Foreground}">
+                 <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained" />
+               </ScrollViewer>
+             </Grid>
+@@ -1699,6 +1736,20 @@
+   </ControlTemplate>
+   <ControlTemplate x:Key="EditableComboBoxTemplate" TargetType="{x:Type ComboBox}">
+     <Grid x:Name="LayoutGrid">
++      <!-- WinUI sizes the list for the input that opened it: ComboBoxPopupThemeTouchMinWidth after a touch,
++                 ComboBoxPopupThemeMinWidth otherwise (ComboBox::UpdateTemplateSettings, DropDownContentMinWidth). -->
++      <VisualStateManager.VisualStateGroups>
++        <VisualStateGroup x:Name="InputModeStates">
++          <VisualState x:Name="InputModeDefault" />
++          <VisualState x:Name="TouchInputMode">
++            <Storyboard>
++              <ObjectAnimationUsingKeyFrames Storyboard.TargetName="DropDownScrollViewer" Storyboard.TargetProperty="MinWidth">
++                <DiscreteObjectKeyFrame KeyTime="0" Value="{StaticResource ComboBoxPopupThemeTouchMinWidth}" />
++              </ObjectAnimationUsingKeyFrames>
++            </Storyboard>
++          </VisualState>
++        </VisualStateGroup>
++      </VisualStateManager.VisualStateGroups>
+       <Grid.ColumnDefinitions>
+         <ColumnDefinition Width="*" />
+         <ColumnDefinition Width="38" />
+@@ -1731,7 +1782,7 @@
+               <TranslateTransform />
+             </Border.RenderTransform>
+             <Grid>
+-              <ScrollViewer MaxHeight="{TemplateBinding MaxDropDownHeight}" SnapsToDevicePixels="True" HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}" VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}" TextElement.FontSize="{TemplateBinding FontSize}" TextElement.FontWeight="{TemplateBinding FontWeight}" TextElement.Foreground="{TemplateBinding Foreground}">
++              <ScrollViewer x:Name="DropDownScrollViewer" MinWidth="{StaticResource ComboBoxPopupThemeMinWidth}" MaxHeight="{TemplateBinding MaxDropDownHeight}" SnapsToDevicePixels="True" HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}" VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}" TextElement.FontSize="{TemplateBinding FontSize}" TextElement.FontWeight="{TemplateBinding FontWeight}" TextElement.Foreground="{TemplateBinding Foreground}">
+                 <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained" />
+               </ScrollViewer>
+             </Grid>
+diff --git a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.HC.xaml b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.HC.xaml
+index d3ad2b85b..126875124 100644
+--- a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.HC.xaml
++++ b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.HC.xaml
+@@ -1379,6 +1379,15 @@
+   <CornerRadius x:Key="ComboBoxDropDownButtonBackgroundCornerRadius">4</CornerRadius>
+   <Thickness x:Key="ComboBoxItemMargin">3,2,3,0</Thickness>
+   <Thickness x:Key="ComboBoxItemContentMargin">10,8,8,8</Thickness>
++  <!--
++        WinUI (ComboBox_themeresources.xaml): a drop-down opened by touch gives its items
++        <Thickness x:Key="ComboBoxItemThemeTouchPadding">11,11,11,13</Thickness> and its list
++        <x:Double x:Key="ComboBoxPopupThemeTouchMinWidth">240</x:Double>, against
++        <x:Double x:Key="ComboBoxPopupThemeMinWidth">80</x:Double> otherwise.
++    -->
++  <Thickness x:Key="ComboBoxItemThemeTouchPadding">11,11,11,13</Thickness>
++  <system:Double x:Key="ComboBoxPopupThemeMinWidth">80</system:Double>
++  <system:Double x:Key="ComboBoxPopupThemeTouchMinWidth">240</system:Double>
+   <Style x:Key="DefaultComboBoxTextBoxStyle" TargetType="{x:Type TextBox}">
+     <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+     <Setter Property="ContextMenu" Value="{DynamicResource DefaultControlContextMenu}" />
+@@ -1460,6 +1469,20 @@
+       <Setter.Value>
+         <ControlTemplate TargetType="{x:Type ComboBoxItem}">
+           <Grid>
++            <!-- WinUI's ComboBoxItem "InputModeStates": TouchInputMode sets the content margin to
++                             ComboBoxItemThemeTouchPadding when the drop-down was opened by touch. -->
++            <VisualStateManager.VisualStateGroups>
++              <VisualStateGroup x:Name="InputModeStates">
++                <VisualState x:Name="InputModeDefault" />
++                <VisualState x:Name="TouchInputMode">
++                  <Storyboard>
++                    <ObjectAnimationUsingKeyFrames Storyboard.TargetName="PART_ContentPresenter" Storyboard.TargetProperty="Margin">
++                      <DiscreteObjectKeyFrame KeyTime="0" Value="{StaticResource ComboBoxItemThemeTouchPadding}" />
++                    </ObjectAnimationUsingKeyFrames>
++                  </Storyboard>
++                </VisualState>
++              </VisualStateGroup>
++            </VisualStateManager.VisualStateGroups>
+             <Border Name="ContentBorder" Margin="{TemplateBinding Margin}" Padding="0" VerticalAlignment="Stretch" CornerRadius="{TemplateBinding Border.CornerRadius}" SnapsToDevicePixels="True">
+               <Grid>
+                 <ContentPresenter x:Name="PART_ContentPresenter" Margin="{TemplateBinding Padding}" VerticalAlignment="Center" />
+@@ -1485,6 +1508,20 @@
+   </Style>
+   <ControlTemplate x:Key="DefaultComboBoxTemplate" TargetType="{x:Type ComboBox}">
+     <Grid x:Name="LayoutGrid">
++      <!-- WinUI sizes the list for the input that opened it: ComboBoxPopupThemeTouchMinWidth after a touch,
++                 ComboBoxPopupThemeMinWidth otherwise (ComboBox::UpdateTemplateSettings, DropDownContentMinWidth). -->
++      <VisualStateManager.VisualStateGroups>
++        <VisualStateGroup x:Name="InputModeStates">
++          <VisualState x:Name="InputModeDefault" />
++          <VisualState x:Name="TouchInputMode">
++            <Storyboard>
++              <ObjectAnimationUsingKeyFrames Storyboard.TargetName="DropDownScrollViewer" Storyboard.TargetProperty="MinWidth">
++                <DiscreteObjectKeyFrame KeyTime="0" Value="{StaticResource ComboBoxPopupThemeTouchMinWidth}" />
++              </ObjectAnimationUsingKeyFrames>
++            </Storyboard>
++          </VisualState>
++        </VisualStateGroup>
++      </VisualStateManager.VisualStateGroups>
+       <Grid.ColumnDefinitions>
+         <ColumnDefinition Width="*" />
+         <ColumnDefinition Width="38" />
+@@ -1516,7 +1553,7 @@
+               <TranslateTransform />
+             </Border.RenderTransform>
+             <Grid>
+-              <ScrollViewer MaxHeight="{TemplateBinding MaxDropDownHeight}" SnapsToDevicePixels="True" HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}" VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}" TextElement.FontSize="{TemplateBinding FontSize}" TextElement.FontWeight="{TemplateBinding FontWeight}" TextElement.Foreground="{TemplateBinding Foreground}">
++              <ScrollViewer x:Name="DropDownScrollViewer" MinWidth="{StaticResource ComboBoxPopupThemeMinWidth}" MaxHeight="{TemplateBinding MaxDropDownHeight}" SnapsToDevicePixels="True" HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}" VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}" TextElement.FontSize="{TemplateBinding FontSize}" TextElement.FontWeight="{TemplateBinding FontWeight}" TextElement.Foreground="{TemplateBinding Foreground}">
+                 <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained" />
+               </ScrollViewer>
+             </Grid>
+@@ -1599,6 +1636,20 @@
+   </ControlTemplate>
+   <ControlTemplate x:Key="EditableComboBoxTemplate" TargetType="{x:Type ComboBox}">
+     <Grid x:Name="LayoutGrid">
++      <!-- WinUI sizes the list for the input that opened it: ComboBoxPopupThemeTouchMinWidth after a touch,
++                 ComboBoxPopupThemeMinWidth otherwise (ComboBox::UpdateTemplateSettings, DropDownContentMinWidth). -->
++      <VisualStateManager.VisualStateGroups>
++        <VisualStateGroup x:Name="InputModeStates">
++          <VisualState x:Name="InputModeDefault" />
++          <VisualState x:Name="TouchInputMode">
++            <Storyboard>
++              <ObjectAnimationUsingKeyFrames Storyboard.TargetName="DropDownScrollViewer" Storyboard.TargetProperty="MinWidth">
++                <DiscreteObjectKeyFrame KeyTime="0" Value="{StaticResource ComboBoxPopupThemeTouchMinWidth}" />
++              </ObjectAnimationUsingKeyFrames>
++            </Storyboard>
++          </VisualState>
++        </VisualStateGroup>
++      </VisualStateManager.VisualStateGroups>
+       <Grid.ColumnDefinitions>
+         <ColumnDefinition Width="*" />
+         <ColumnDefinition Width="38" />
+@@ -1631,7 +1682,7 @@
+               <TranslateTransform />
+             </Border.RenderTransform>
+             <Grid>
+-              <ScrollViewer MaxHeight="{TemplateBinding MaxDropDownHeight}" SnapsToDevicePixels="True" HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}" VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}" TextElement.FontSize="{TemplateBinding FontSize}" TextElement.FontWeight="{TemplateBinding FontWeight}" TextElement.Foreground="{TemplateBinding Foreground}">
++              <ScrollViewer x:Name="DropDownScrollViewer" MinWidth="{StaticResource ComboBoxPopupThemeMinWidth}" MaxHeight="{TemplateBinding MaxDropDownHeight}" SnapsToDevicePixels="True" HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}" VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}" TextElement.FontSize="{TemplateBinding FontSize}" TextElement.FontWeight="{TemplateBinding FontWeight}" TextElement.Foreground="{TemplateBinding Foreground}">
+                 <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained" />
+               </ScrollViewer>
+             </Grid>
+diff --git a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.Light.xaml b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.Light.xaml
+index 74057c500..6efeddaa4 100644
+--- a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.Light.xaml
++++ b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.Light.xaml
+@@ -1494,6 +1494,15 @@
+   <CornerRadius x:Key="ComboBoxDropDownButtonBackgroundCornerRadius">4</CornerRadius>
+   <Thickness x:Key="ComboBoxItemMargin">3,2,3,0</Thickness>
+   <Thickness x:Key="ComboBoxItemContentMargin">10,8,8,8</Thickness>
++  <!--
++        WinUI (ComboBox_themeresources.xaml): a drop-down opened by touch gives its items
++        <Thickness x:Key="ComboBoxItemThemeTouchPadding">11,11,11,13</Thickness> and its list
++        <x:Double x:Key="ComboBoxPopupThemeTouchMinWidth">240</x:Double>, against
++        <x:Double x:Key="ComboBoxPopupThemeMinWidth">80</x:Double> otherwise.
++    -->
++  <Thickness x:Key="ComboBoxItemThemeTouchPadding">11,11,11,13</Thickness>
++  <system:Double x:Key="ComboBoxPopupThemeMinWidth">80</system:Double>
++  <system:Double x:Key="ComboBoxPopupThemeTouchMinWidth">240</system:Double>
+   <Style x:Key="DefaultComboBoxTextBoxStyle" TargetType="{x:Type TextBox}">
+     <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+     <Setter Property="ContextMenu" Value="{DynamicResource DefaultControlContextMenu}" />
+@@ -1575,6 +1584,20 @@
+       <Setter.Value>
+         <ControlTemplate TargetType="{x:Type ComboBoxItem}">
+           <Grid>
++            <!-- WinUI's ComboBoxItem "InputModeStates": TouchInputMode sets the content margin to
++                             ComboBoxItemThemeTouchPadding when the drop-down was opened by touch. -->
++            <VisualStateManager.VisualStateGroups>
++              <VisualStateGroup x:Name="InputModeStates">
++                <VisualState x:Name="InputModeDefault" />
++                <VisualState x:Name="TouchInputMode">
++                  <Storyboard>
++                    <ObjectAnimationUsingKeyFrames Storyboard.TargetName="PART_ContentPresenter" Storyboard.TargetProperty="Margin">
++                      <DiscreteObjectKeyFrame KeyTime="0" Value="{StaticResource ComboBoxItemThemeTouchPadding}" />
++                    </ObjectAnimationUsingKeyFrames>
++                  </Storyboard>
++                </VisualState>
++              </VisualStateGroup>
++            </VisualStateManager.VisualStateGroups>
+             <Border Name="ContentBorder" Margin="{TemplateBinding Margin}" Padding="0" VerticalAlignment="Stretch" CornerRadius="{TemplateBinding Border.CornerRadius}" SnapsToDevicePixels="True">
+               <Grid>
+                 <ContentPresenter x:Name="PART_ContentPresenter" Margin="{TemplateBinding Padding}" VerticalAlignment="Center" />
+@@ -1600,6 +1623,20 @@
+   </Style>
+   <ControlTemplate x:Key="DefaultComboBoxTemplate" TargetType="{x:Type ComboBox}">
+     <Grid x:Name="LayoutGrid">
++      <!-- WinUI sizes the list for the input that opened it: ComboBoxPopupThemeTouchMinWidth after a touch,
++                 ComboBoxPopupThemeMinWidth otherwise (ComboBox::UpdateTemplateSettings, DropDownContentMinWidth). -->
++      <VisualStateManager.VisualStateGroups>
++        <VisualStateGroup x:Name="InputModeStates">
++          <VisualState x:Name="InputModeDefault" />
++          <VisualState x:Name="TouchInputMode">
++            <Storyboard>
++              <ObjectAnimationUsingKeyFrames Storyboard.TargetName="DropDownScrollViewer" Storyboard.TargetProperty="MinWidth">
++                <DiscreteObjectKeyFrame KeyTime="0" Value="{StaticResource ComboBoxPopupThemeTouchMinWidth}" />
++              </ObjectAnimationUsingKeyFrames>
++            </Storyboard>
++          </VisualState>
++        </VisualStateGroup>
++      </VisualStateManager.VisualStateGroups>
+       <Grid.ColumnDefinitions>
+         <ColumnDefinition Width="*" />
+         <ColumnDefinition Width="38" />
+@@ -1631,7 +1668,7 @@
+               <TranslateTransform />
+             </Border.RenderTransform>
+             <Grid>
+-              <ScrollViewer MaxHeight="{TemplateBinding MaxDropDownHeight}" SnapsToDevicePixels="True" HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}" VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}" TextElement.FontSize="{TemplateBinding FontSize}" TextElement.FontWeight="{TemplateBinding FontWeight}" TextElement.Foreground="{TemplateBinding Foreground}">
++              <ScrollViewer x:Name="DropDownScrollViewer" MinWidth="{StaticResource ComboBoxPopupThemeMinWidth}" MaxHeight="{TemplateBinding MaxDropDownHeight}" SnapsToDevicePixels="True" HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}" VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}" TextElement.FontSize="{TemplateBinding FontSize}" TextElement.FontWeight="{TemplateBinding FontWeight}" TextElement.Foreground="{TemplateBinding Foreground}">
+                 <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained" />
+               </ScrollViewer>
+             </Grid>
+@@ -1714,6 +1751,20 @@
+   </ControlTemplate>
+   <ControlTemplate x:Key="EditableComboBoxTemplate" TargetType="{x:Type ComboBox}">
+     <Grid x:Name="LayoutGrid">
++      <!-- WinUI sizes the list for the input that opened it: ComboBoxPopupThemeTouchMinWidth after a touch,
++                 ComboBoxPopupThemeMinWidth otherwise (ComboBox::UpdateTemplateSettings, DropDownContentMinWidth). -->
++      <VisualStateManager.VisualStateGroups>
++        <VisualStateGroup x:Name="InputModeStates">
++          <VisualState x:Name="InputModeDefault" />
++          <VisualState x:Name="TouchInputMode">
++            <Storyboard>
++              <ObjectAnimationUsingKeyFrames Storyboard.TargetName="DropDownScrollViewer" Storyboard.TargetProperty="MinWidth">
++                <DiscreteObjectKeyFrame KeyTime="0" Value="{StaticResource ComboBoxPopupThemeTouchMinWidth}" />
++              </ObjectAnimationUsingKeyFrames>
++            </Storyboard>
++          </VisualState>
++        </VisualStateGroup>
++      </VisualStateManager.VisualStateGroups>
+       <Grid.ColumnDefinitions>
+         <ColumnDefinition Width="*" />
+         <ColumnDefinition Width="38" />
+@@ -1746,7 +1797,7 @@
+               <TranslateTransform />
+             </Border.RenderTransform>
+             <Grid>
+-              <ScrollViewer MaxHeight="{TemplateBinding MaxDropDownHeight}" SnapsToDevicePixels="True" HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}" VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}" TextElement.FontSize="{TemplateBinding FontSize}" TextElement.FontWeight="{TemplateBinding FontWeight}" TextElement.Foreground="{TemplateBinding Foreground}">
++              <ScrollViewer x:Name="DropDownScrollViewer" MinWidth="{StaticResource ComboBoxPopupThemeMinWidth}" MaxHeight="{TemplateBinding MaxDropDownHeight}" SnapsToDevicePixels="True" HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}" VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}" TextElement.FontSize="{TemplateBinding FontSize}" TextElement.FontWeight="{TemplateBinding FontWeight}" TextElement.Foreground="{TemplateBinding Foreground}">
+                 <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained" />
+               </ScrollViewer>
+             </Grid>
+diff --git a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.xaml b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.xaml
+index 8097dafb7..14a90e7c0 100644
+--- a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.xaml
++++ b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.xaml
+@@ -676,6 +676,15 @@
+   <CornerRadius x:Key="ComboBoxDropDownButtonBackgroundCornerRadius">4</CornerRadius>
+   <Thickness x:Key="ComboBoxItemMargin">3,2,3,0</Thickness>
+   <Thickness x:Key="ComboBoxItemContentMargin">10,8,8,8</Thickness>
++  <!--
++        WinUI (ComboBox_themeresources.xaml): a drop-down opened by touch gives its items
++        <Thickness x:Key="ComboBoxItemThemeTouchPadding">11,11,11,13</Thickness> and its list
++        <x:Double x:Key="ComboBoxPopupThemeTouchMinWidth">240</x:Double>, against
++        <x:Double x:Key="ComboBoxPopupThemeMinWidth">80</x:Double> otherwise.
++    -->
++  <Thickness x:Key="ComboBoxItemThemeTouchPadding">11,11,11,13</Thickness>
++  <system:Double x:Key="ComboBoxPopupThemeMinWidth">80</system:Double>
++  <system:Double x:Key="ComboBoxPopupThemeTouchMinWidth">240</system:Double>
+   <Style x:Key="DefaultComboBoxTextBoxStyle" TargetType="{x:Type TextBox}">
+     <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+     <Setter Property="ContextMenu" Value="{DynamicResource DefaultControlContextMenu}" />
+@@ -757,6 +766,20 @@
+       <Setter.Value>
+         <ControlTemplate TargetType="{x:Type ComboBoxItem}">
+           <Grid>
++            <!-- WinUI's ComboBoxItem "InputModeStates": TouchInputMode sets the content margin to
++                             ComboBoxItemThemeTouchPadding when the drop-down was opened by touch. -->
++            <VisualStateManager.VisualStateGroups>
++              <VisualStateGroup x:Name="InputModeStates">
++                <VisualState x:Name="InputModeDefault" />
++                <VisualState x:Name="TouchInputMode">
++                  <Storyboard>
++                    <ObjectAnimationUsingKeyFrames Storyboard.TargetName="PART_ContentPresenter" Storyboard.TargetProperty="Margin">
++                      <DiscreteObjectKeyFrame KeyTime="0" Value="{StaticResource ComboBoxItemThemeTouchPadding}" />
++                    </ObjectAnimationUsingKeyFrames>
++                  </Storyboard>
++                </VisualState>
++              </VisualStateGroup>
++            </VisualStateManager.VisualStateGroups>
+             <Border Name="ContentBorder" Margin="{TemplateBinding Margin}" Padding="0" VerticalAlignment="Stretch" CornerRadius="{TemplateBinding Border.CornerRadius}" SnapsToDevicePixels="True">
+               <Grid>
+                 <ContentPresenter x:Name="PART_ContentPresenter" Margin="{TemplateBinding Padding}" VerticalAlignment="Center" />
+@@ -782,6 +805,20 @@
+   </Style>
+   <ControlTemplate x:Key="DefaultComboBoxTemplate" TargetType="{x:Type ComboBox}">
+     <Grid x:Name="LayoutGrid">
++      <!-- WinUI sizes the list for the input that opened it: ComboBoxPopupThemeTouchMinWidth after a touch,
++                 ComboBoxPopupThemeMinWidth otherwise (ComboBox::UpdateTemplateSettings, DropDownContentMinWidth). -->
++      <VisualStateManager.VisualStateGroups>
++        <VisualStateGroup x:Name="InputModeStates">
++          <VisualState x:Name="InputModeDefault" />
++          <VisualState x:Name="TouchInputMode">
++            <Storyboard>
++              <ObjectAnimationUsingKeyFrames Storyboard.TargetName="DropDownScrollViewer" Storyboard.TargetProperty="MinWidth">
++                <DiscreteObjectKeyFrame KeyTime="0" Value="{StaticResource ComboBoxPopupThemeTouchMinWidth}" />
++              </ObjectAnimationUsingKeyFrames>
++            </Storyboard>
++          </VisualState>
++        </VisualStateGroup>
++      </VisualStateManager.VisualStateGroups>
+       <Grid.ColumnDefinitions>
+         <ColumnDefinition Width="*" />
+         <ColumnDefinition Width="38" />
+@@ -813,7 +850,7 @@
+               <TranslateTransform />
+             </Border.RenderTransform>
+             <Grid>
+-              <ScrollViewer MaxHeight="{TemplateBinding MaxDropDownHeight}" SnapsToDevicePixels="True" HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}" VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}" TextElement.FontSize="{TemplateBinding FontSize}" TextElement.FontWeight="{TemplateBinding FontWeight}" TextElement.Foreground="{TemplateBinding Foreground}">
++              <ScrollViewer x:Name="DropDownScrollViewer" MinWidth="{StaticResource ComboBoxPopupThemeMinWidth}" MaxHeight="{TemplateBinding MaxDropDownHeight}" SnapsToDevicePixels="True" HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}" VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}" TextElement.FontSize="{TemplateBinding FontSize}" TextElement.FontWeight="{TemplateBinding FontWeight}" TextElement.Foreground="{TemplateBinding Foreground}">
+                 <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained" />
+               </ScrollViewer>
+             </Grid>
+@@ -896,6 +933,20 @@
+   </ControlTemplate>
+   <ControlTemplate x:Key="EditableComboBoxTemplate" TargetType="{x:Type ComboBox}">
+     <Grid x:Name="LayoutGrid">
++      <!-- WinUI sizes the list for the input that opened it: ComboBoxPopupThemeTouchMinWidth after a touch,
++                 ComboBoxPopupThemeMinWidth otherwise (ComboBox::UpdateTemplateSettings, DropDownContentMinWidth). -->
++      <VisualStateManager.VisualStateGroups>
++        <VisualStateGroup x:Name="InputModeStates">
++          <VisualState x:Name="InputModeDefault" />
++          <VisualState x:Name="TouchInputMode">
++            <Storyboard>
++              <ObjectAnimationUsingKeyFrames Storyboard.TargetName="DropDownScrollViewer" Storyboard.TargetProperty="MinWidth">
++                <DiscreteObjectKeyFrame KeyTime="0" Value="{StaticResource ComboBoxPopupThemeTouchMinWidth}" />
++              </ObjectAnimationUsingKeyFrames>
++            </Storyboard>
++          </VisualState>
++        </VisualStateGroup>
++      </VisualStateManager.VisualStateGroups>
+       <Grid.ColumnDefinitions>
+         <ColumnDefinition Width="*" />
+         <ColumnDefinition Width="38" />
+@@ -928,7 +979,7 @@
+               <TranslateTransform />
+             </Border.RenderTransform>
+             <Grid>
+-              <ScrollViewer MaxHeight="{TemplateBinding MaxDropDownHeight}" SnapsToDevicePixels="True" HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}" VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}" TextElement.FontSize="{TemplateBinding FontSize}" TextElement.FontWeight="{TemplateBinding FontWeight}" TextElement.Foreground="{TemplateBinding Foreground}">
++              <ScrollViewer x:Name="DropDownScrollViewer" MinWidth="{StaticResource ComboBoxPopupThemeMinWidth}" MaxHeight="{TemplateBinding MaxDropDownHeight}" SnapsToDevicePixels="True" HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}" VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}" TextElement.FontSize="{TemplateBinding FontSize}" TextElement.FontWeight="{TemplateBinding FontWeight}" TextElement.Foreground="{TemplateBinding Foreground}">
+                 <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained" />
+               </ScrollViewer>
+             </Grid>
+-- 
+2.55.0
+
