@@ -2,7 +2,11 @@
 # Windows only; run with the app already started (EVIDENCE_POINTER=1) and DevFlow answering on $Api.
 param([string]$Api = 'http://localhost:9223/api/v1', [scriptblock]$Shot)
 . (Join-Path $PSScriptRoot touch-type.ps1)
-function Act($n, $a = @()) { (Invoke-RestMethod "$Api/invoke/actions/$n" -Method Post -Body (@{ args = @($a) } | ConvertTo-Json -Compress) -ContentType 'application/json' -TimeoutSec 30).returnValue | ConvertFrom-Json }
+# Some actions return JSON, evidence.open returns the plain name it opened.
+function Act($n, $a = @()) {
+    $r = (Invoke-RestMethod "$Api/invoke/actions/$n" -Method Post -Body (@{ args = @($a) } | ConvertTo-Json -Compress) -ContentType 'application/json' -TimeoutSec 30).returnValue
+    if ($r -is [string] -and $r -match '^\s*[\{\[]') { $r | ConvertFrom-Json } else { $r }
+}
 $target = Act 'evidence.combo-target'; Start-Sleep 1
 $tap = [Touch]::Tap($target.x, $target.y); Start-Sleep 1.5
 $byTouch = Act 'evidence.combo-measure'
