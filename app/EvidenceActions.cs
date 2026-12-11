@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
+using System.Windows.Input;
 using System.Windows.Media.Effects;
 using Microsoft.Maui.DevFlow.Agent.Core;
 
@@ -146,6 +147,27 @@ public static class EvidenceActions
             }),
         });
     }
+
+
+    static Window? panWindow;
+
+    [DevFlowAction("evidence.pan-open", Description = "Open a window with a long ListBox, ListView and TreeView; return their screen rectangles and panning settings")]
+    public static string PanOpen() => Ui(() => PanOpenCore());
+
+    static string PanOpenCore()
+    {
+        panWindow?.Close();
+        var items = Enumerable.Range(1, 60).Select(i => "Item " + i).ToList();
+        var tree = new TreeView(); foreach (var i in items) tree.Items.Add(new TreeViewItem { Header = i });
+        var panel = new StackPanel { Orientation = Orientation.Horizontal };
+        foreach (var c in new ItemsControl[] { new ListBox { ItemsSource = items }, new ListView { ItemsSource = items }, tree }) { c.Width = 200; c.Height = 300; c.Margin = new Thickness(10); panel.Children.Add(c); }
+        panWindow = new Window { Content = panel, Left = 0, Top = 0, Width = 700, Height = 400, Topmost = true, WindowStartupLocation = WindowStartupLocation.Manual };
+        panWindow.Show(); panWindow.Activate(); panWindow.UpdateLayout();
+        return Json(panel.Children.Cast<ItemsControl>().Select(c => { var p = c.PointToScreen(new Point()); var m = PresentationSource.FromVisual(c).CompositionTarget.TransformToDevice; return new { type = c.GetType().Name, x = (int)(p.X + 100 * m.M11), top = (int)(p.Y + 250 * m.M22), bottom = (int)(p.Y + 50 * m.M22), panning = ScrollViewer.GetPanningMode(c).ToString(), flicks = Stylus.GetIsFlicksEnabled(c) }; }));
+    }
+
+    [DevFlowAction("evidence.pan-state", Description = "Vertical offset and selection of each list in the panning window")]
+    public static string PanState() => Ui(() => Json(((StackPanel)panWindow!.Content).Children.Cast<ItemsControl>().Select(c => new { type = c.GetType().Name, offset = Find<ScrollViewer>(c).First().VerticalOffset, selected = c is System.Windows.Controls.Primitives.Selector s ? s.SelectedIndex : ((TreeView)c).SelectedItem is null ? -1 : 0 })));
 
     static string C(object? brush) => brush is SolidColorBrush s ? s.Opacity == 1 ? s.Color.ToString() : $"{s.Color} opacity {s.Opacity}" : brush?.GetType().Name ?? "none";
     static string Json(object value) => JsonSerializer.Serialize(value);

@@ -1,0 +1,185 @@
+From 87f5f39d3a0af51276e15b95acf75fdb0b5fd8fc Mon Sep 17 00:00:00 2001
+From: Lex Li <support@lextm.com>
+Date: Fri, 11 Dec 2026 14:54:58 -0500
+Subject: [PATCH] [Fluent] Pan ListBox, ListView and TreeView by touch
+
+The Fluent DataGrid already sets ScrollViewer.PanningMode to Both and turns
+off flicks, so a finger scrolls it as in WinUI. ListBox, ListView and TreeView
+did not: a finger dragged over them selected items instead of scrolling the
+list. Give them the same two setters.
+---
+ .../Themes/PresentationFramework.Fluent/Styles/ListBox.xaml | 2 ++
+ .../PresentationFramework.Fluent/Styles/ListView.xaml       | 2 ++
+ .../PresentationFramework.Fluent/Styles/TreeView.xaml       | 2 ++
+ .../PresentationFramework.Fluent/Themes/Fluent.Dark.xaml    | 6 ++++++
+ .../PresentationFramework.Fluent/Themes/Fluent.HC.xaml      | 6 ++++++
+ .../PresentationFramework.Fluent/Themes/Fluent.Light.xaml   | 6 ++++++
+ .../Themes/PresentationFramework.Fluent/Themes/Fluent.xaml  | 6 ++++++
+ 7 files changed, 30 insertions(+)
+
+diff --git a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Styles/ListBox.xaml b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Styles/ListBox.xaml
+index 91e3f20f..cb405e83 100644
+--- a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Styles/ListBox.xaml
++++ b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Styles/ListBox.xaml
+@@ -18,6 +18,8 @@
+         <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto" />
+         <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Auto" />
+         <Setter Property="ScrollViewer.CanContentScroll" Value="True" />
++        <Setter Property="ScrollViewer.PanningMode" Value="Both" />
++        <Setter Property="Stylus.IsFlicksEnabled" Value="False" />
+         <Setter Property="VerticalContentAlignment" Value="Center" />
+         <Setter Property="VirtualizingPanel.IsVirtualizing" Value="True" />
+         <Setter Property="VirtualizingPanel.VirtualizationMode" Value="Standard" />
+diff --git a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Styles/ListView.xaml b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Styles/ListView.xaml
+index e53d18b5..faea0e7b 100644
+--- a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Styles/ListView.xaml
++++ b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Styles/ListView.xaml
+@@ -57,6 +57,8 @@
+         <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto" />
+         <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Auto" />
+         <Setter Property="ScrollViewer.CanContentScroll" Value="True" />
++        <Setter Property="ScrollViewer.PanningMode" Value="Both" />
++        <Setter Property="Stylus.IsFlicksEnabled" Value="False" />
+         <Setter Property="VerticalContentAlignment" Value="Center" />
+         <Setter Property="VirtualizingPanel.IsVirtualizing" Value="True" />
+         <Setter Property="VirtualizingPanel.VirtualizationMode" Value="Standard" />
+diff --git a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Styles/TreeView.xaml b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Styles/TreeView.xaml
+index d34a4ad6..f27c15dd 100644
+--- a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Styles/TreeView.xaml
++++ b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Styles/TreeView.xaml
+@@ -20,6 +20,8 @@
+         <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Auto" />
+         <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto" />
+         <Setter Property="ScrollViewer.CanContentScroll" Value="True" />
++        <Setter Property="ScrollViewer.PanningMode" Value="Both" />
++        <Setter Property="Stylus.IsFlicksEnabled" Value="False" />
+         <Setter Property="OverridesDefaultStyle" Value="True" />
+         <Setter Property="SnapsToDevicePixels" Value="True" />
+         <Setter Property="Template">
+diff --git a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.Dark.xaml b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.Dark.xaml
+index 44fd798a..ebe5b20f 100644
+--- a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.Dark.xaml
++++ b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.Dark.xaml
+@@ -3553,6 +3553,8 @@
+     <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto" />
+     <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Auto" />
+     <Setter Property="ScrollViewer.CanContentScroll" Value="True" />
++    <Setter Property="ScrollViewer.PanningMode" Value="Both" />
++    <Setter Property="Stylus.IsFlicksEnabled" Value="False" />
+     <Setter Property="VerticalContentAlignment" Value="Center" />
+     <Setter Property="VirtualizingPanel.IsVirtualizing" Value="True" />
+     <Setter Property="VirtualizingPanel.VirtualizationMode" Value="Standard" />
+@@ -3661,6 +3663,8 @@
+     <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto" />
+     <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Auto" />
+     <Setter Property="ScrollViewer.CanContentScroll" Value="True" />
++    <Setter Property="ScrollViewer.PanningMode" Value="Both" />
++    <Setter Property="Stylus.IsFlicksEnabled" Value="False" />
+     <Setter Property="VerticalContentAlignment" Value="Center" />
+     <Setter Property="VirtualizingPanel.IsVirtualizing" Value="True" />
+     <Setter Property="VirtualizingPanel.VirtualizationMode" Value="Standard" />
+@@ -5709,6 +5713,8 @@
+     <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Auto" />
+     <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto" />
+     <Setter Property="ScrollViewer.CanContentScroll" Value="True" />
++    <Setter Property="ScrollViewer.PanningMode" Value="Both" />
++    <Setter Property="Stylus.IsFlicksEnabled" Value="False" />
+     <Setter Property="OverridesDefaultStyle" Value="True" />
+     <Setter Property="SnapsToDevicePixels" Value="True" />
+     <Setter Property="Template">
+diff --git a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.HC.xaml b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.HC.xaml
+index 78db46a8..e8d6d9a4 100644
+--- a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.HC.xaml
++++ b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.HC.xaml
+@@ -3453,6 +3453,8 @@
+     <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto" />
+     <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Auto" />
+     <Setter Property="ScrollViewer.CanContentScroll" Value="True" />
++    <Setter Property="ScrollViewer.PanningMode" Value="Both" />
++    <Setter Property="Stylus.IsFlicksEnabled" Value="False" />
+     <Setter Property="VerticalContentAlignment" Value="Center" />
+     <Setter Property="VirtualizingPanel.IsVirtualizing" Value="True" />
+     <Setter Property="VirtualizingPanel.VirtualizationMode" Value="Standard" />
+@@ -3561,6 +3563,8 @@
+     <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto" />
+     <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Auto" />
+     <Setter Property="ScrollViewer.CanContentScroll" Value="True" />
++    <Setter Property="ScrollViewer.PanningMode" Value="Both" />
++    <Setter Property="Stylus.IsFlicksEnabled" Value="False" />
+     <Setter Property="VerticalContentAlignment" Value="Center" />
+     <Setter Property="VirtualizingPanel.IsVirtualizing" Value="True" />
+     <Setter Property="VirtualizingPanel.VirtualizationMode" Value="Standard" />
+@@ -5609,6 +5613,8 @@
+     <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Auto" />
+     <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto" />
+     <Setter Property="ScrollViewer.CanContentScroll" Value="True" />
++    <Setter Property="ScrollViewer.PanningMode" Value="Both" />
++    <Setter Property="Stylus.IsFlicksEnabled" Value="False" />
+     <Setter Property="OverridesDefaultStyle" Value="True" />
+     <Setter Property="SnapsToDevicePixels" Value="True" />
+     <Setter Property="Template">
+diff --git a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.Light.xaml b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.Light.xaml
+index b58c45ef..2828db30 100644
+--- a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.Light.xaml
++++ b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.Light.xaml
+@@ -3568,6 +3568,8 @@
+     <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto" />
+     <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Auto" />
+     <Setter Property="ScrollViewer.CanContentScroll" Value="True" />
++    <Setter Property="ScrollViewer.PanningMode" Value="Both" />
++    <Setter Property="Stylus.IsFlicksEnabled" Value="False" />
+     <Setter Property="VerticalContentAlignment" Value="Center" />
+     <Setter Property="VirtualizingPanel.IsVirtualizing" Value="True" />
+     <Setter Property="VirtualizingPanel.VirtualizationMode" Value="Standard" />
+@@ -3676,6 +3678,8 @@
+     <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto" />
+     <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Auto" />
+     <Setter Property="ScrollViewer.CanContentScroll" Value="True" />
++    <Setter Property="ScrollViewer.PanningMode" Value="Both" />
++    <Setter Property="Stylus.IsFlicksEnabled" Value="False" />
+     <Setter Property="VerticalContentAlignment" Value="Center" />
+     <Setter Property="VirtualizingPanel.IsVirtualizing" Value="True" />
+     <Setter Property="VirtualizingPanel.VirtualizationMode" Value="Standard" />
+@@ -5724,6 +5728,8 @@
+     <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Auto" />
+     <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto" />
+     <Setter Property="ScrollViewer.CanContentScroll" Value="True" />
++    <Setter Property="ScrollViewer.PanningMode" Value="Both" />
++    <Setter Property="Stylus.IsFlicksEnabled" Value="False" />
+     <Setter Property="OverridesDefaultStyle" Value="True" />
+     <Setter Property="SnapsToDevicePixels" Value="True" />
+     <Setter Property="Template">
+diff --git a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.xaml b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.xaml
+index 1c021505..7e61e898 100644
+--- a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.xaml
++++ b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.xaml
+@@ -2750,6 +2750,8 @@
+     <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto" />
+     <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Auto" />
+     <Setter Property="ScrollViewer.CanContentScroll" Value="True" />
++    <Setter Property="ScrollViewer.PanningMode" Value="Both" />
++    <Setter Property="Stylus.IsFlicksEnabled" Value="False" />
+     <Setter Property="VerticalContentAlignment" Value="Center" />
+     <Setter Property="VirtualizingPanel.IsVirtualizing" Value="True" />
+     <Setter Property="VirtualizingPanel.VirtualizationMode" Value="Standard" />
+@@ -2858,6 +2860,8 @@
+     <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto" />
+     <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Auto" />
+     <Setter Property="ScrollViewer.CanContentScroll" Value="True" />
++    <Setter Property="ScrollViewer.PanningMode" Value="Both" />
++    <Setter Property="Stylus.IsFlicksEnabled" Value="False" />
+     <Setter Property="VerticalContentAlignment" Value="Center" />
+     <Setter Property="VirtualizingPanel.IsVirtualizing" Value="True" />
+     <Setter Property="VirtualizingPanel.VirtualizationMode" Value="Standard" />
+@@ -4906,6 +4910,8 @@
+     <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Auto" />
+     <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto" />
+     <Setter Property="ScrollViewer.CanContentScroll" Value="True" />
++    <Setter Property="ScrollViewer.PanningMode" Value="Both" />
++    <Setter Property="Stylus.IsFlicksEnabled" Value="False" />
+     <Setter Property="OverridesDefaultStyle" Value="True" />
+     <Setter Property="SnapsToDevicePixels" Value="True" />
+     <Setter Property="Template">
+-- 
+2.55.0
+

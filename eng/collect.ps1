@@ -69,6 +69,7 @@ function Collect([string]$theme, [string]$source, [string]$label) {
             Save-Screen "$prefix-$popup.png"
             $result.popups[$popup] = Invoke-Evidence 'evidence.popup' @($popup) | ConvertFrom-Json
         }
+        if ($theme -eq 'Light') { try { $result.touch = & (Join-Path $PSScriptRoot touch.ps1) } catch { $result.touch = "failed: $_" }; Save-Screen "$prefix-touch.png" }
         $result | ConvertTo-Json -Depth 12 | Set-Content "$prefix.json" -Encoding utf8
         Get-Content "$prefix.json" -Raw | Write-Host
     }
