@@ -27,4 +27,4 @@ public static class Touch {
 function Act($n) { (Invoke-RestMethod "$Api/invoke/actions/$n" -Method Post -Body '{"args":[]}' -ContentType 'application/json' -TimeoutSec 30).returnValue | ConvertFrom-Json }
 $lists = Act 'evidence.pan-open'; Start-Sleep 1
 $drags = foreach ($l in $lists) { [Touch]::Drag($l.x, $l.top, $l.bottom); Start-Sleep 1 }
-[ordered]@{ lists = $lists; drags = $drags; after = Act 'evidence.pan-state' }
+[ordered]@{ pointer = (Act 'evidence.pointer').pointer; lists = $lists; drags = $drags; after = Act 'evidence.pan-state' }

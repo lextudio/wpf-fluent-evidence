@@ -166,6 +166,9 @@ public static class EvidenceActions
         return Json(panel.Children.Cast<ItemsControl>().Select(c => { var p = c.PointToScreen(new Point()); var m = PresentationSource.FromVisual(c).CompositionTarget.TransformToDevice; return new { type = c.GetType().Name, x = (int)(p.X + 100 * m.M11), top = (int)(p.Y + 250 * m.M22), bottom = (int)(p.Y + 50 * m.M22), panning = ScrollViewer.GetPanningMode(c).ToString(), flicks = Stylus.GetIsFlicksEnabled(c) }; }));
     }
 
+    [DevFlowAction("evidence.pointer", Description = "Whether WPF's WM_POINTER input stack was switched on for this process")]
+    public static string Pointer() => Json(new { pointer = AppContext.TryGetSwitch(App.PointerSwitch, out bool on) && on });
+
     [DevFlowAction("evidence.pan-state", Description = "Vertical offset and selection of each list in the panning window")]
     public static string PanState() => Ui(() => Json(((StackPanel)panWindow!.Content).Children.Cast<ItemsControl>().Select(c => new { type = c.GetType().Name, offset = Find<ScrollViewer>(c).First().VerticalOffset, selected = c is System.Windows.Controls.Primitives.Selector s ? s.SelectedIndex : ((TreeView)c).SelectedItem is null ? -1 : 0 })));
 

@@ -77,11 +77,35 @@ function Collect([string]$theme, [string]$source, [string]$label) {
     finally { if (-not $p.HasExited) { $p.Kill(); $p.WaitForExit() } }
 }
 
+# The same drags with WPF's WM_POINTER stack (EVIDENCE_POINTER=1): the default stack needs a touch digitizer.
+function Collect-PointerTouch([string]$source) {
+    Write-Host "== Light $source pointer touch"
+    $env:EVIDENCE_POINTER = '1'
+    $p = Start-Process $Exe -ArgumentList 'Light', $source -PassThru -WorkingDirectory $Out
+    try {
+        $ready = $false
+        for ($i = 0; $i -lt 30 -and -not $ready; $i++) {
+            if ($p.HasExited) { throw "the app exited with $($p.ExitCode)" }
+            try { Invoke-RestMethod "$api/agent/status" -TimeoutSec 5 | Out-Null; $ready = $true } catch { $last = $_; Start-Sleep -Milliseconds 500 }
+        }
+        if (-not $ready) { throw "DevFlow did not answer: $last" }
+        Start-Sleep 2
+        $prefix = Join-Path $Out "Light-$source-pointer-touch"
+        $touch = & (Join-Path $PSScriptRoot touch.ps1)
+        Save-Screen "$prefix.png"
+        $touch | ConvertTo-Json -Depth 12 | Set-Content "$prefix.json" -Encoding utf8
+        Get-Content "$prefix.json" -Raw | Write-Host
+    }
+    catch { Write-Host "FAILED Light $source pointer touch : $_"; $script:failed++ }
+    finally { $env:EVIDENCE_POINTER = $null; if (-not $p.HasExited) { $p.Kill(); $p.WaitForExit() } }
+}
+
 $failed = 0
 # The first start on a fresh machine is slow: do it once without measuring.
 $warm = Start-Process $Exe -PassThru -WorkingDirectory $Out; Start-Sleep 20; if (-not $warm.HasExited) { $warm.Kill(); $warm.WaitForExit() }
 
 foreach ($theme in 'Light', 'Dark') { foreach ($source in 'stock', 'main', 'fixed') { Collect $theme $source $theme } }
+foreach ($source in 'stock', 'main', 'fixed') { Collect-PointerTouch $source }
 
 # "High Contrast White" is the light contrast theme (Desert in the Windows 11 settings).
 Write-Host "contrast theme on: $([HighContrast]::Set($true, 'High Contrast White'))"

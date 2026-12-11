@@ -15,6 +15,15 @@ public partial class App : Application
     public static string Theme { get; private set; } = "Light";
     public static string Source { get; private set; } = "stock";
 
+    public const string PointerSwitch = "Switch.System.Windows.Input.Stylus.EnablePointerSupport";
+
+    // EVIDENCE_POINTER=1: let WPF read touch from WM_POINTER, which needs no digitizer (a build machine has none, so the
+    // default stack sees injected touch only as a mouse). It has to be set before WPF creates its first window.
+    static App()
+    {
+        if (Environment.GetEnvironmentVariable("EVIDENCE_POINTER") == "1") AppContext.SetSwitch(PointerSwitch, true);
+    }
+
     protected override void OnStartup(StartupEventArgs e)
     {
         if (e.Args.Length > 0) Theme = e.Args[0];
