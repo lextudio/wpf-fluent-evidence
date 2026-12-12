@@ -200,6 +200,8 @@ public static class EvidenceActions
         var origin = combo.PointToScreen(new Point());
         var popup = combo.Template.FindName("PART_Popup", combo) as System.Windows.Controls.Primitives.Popup;
         var child = popup?.Child as FrameworkElement;
+        // A drop-down that did not open has a child with no PresentationSource: report it as closed instead of failing.
+        if (child is not null && (!combo.IsDropDownOpen || !child.IsVisible || PresentationSource.FromVisual(child) is null)) child = null;
         var childOrigin = child?.PointToScreen(new Point());
         var byTouch = typeof(ComboBox).GetProperty("IsDropDownOpenedByTouch", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
         return Json(new
@@ -211,7 +213,7 @@ public static class EvidenceActions
             popup = child is null ? null : new { left = childOrigin!.Value.X, top = childOrigin.Value.Y, width = child.ActualWidth * m.M11, height = child.ActualHeight * m.M22 },
             items = Enumerable.Range(0, Math.Min(combo.Items.Count, 60)).Select(i => combo.ItemContainerGenerator.ContainerFromIndex(i) as ComboBoxItem).Select(it =>
             {
-                if (it is null || !it.IsVisible) return null;
+                if (it is null || !it.IsVisible || child is null) return null;
                 var text = Find<ContentPresenter>(it).FirstOrDefault();
                 return new { text = it.Content?.ToString(), top = it.PointToScreen(new Point()).Y, height = it.ActualHeight * m.M22, textLeft = text?.TranslatePoint(new Point(), it).X * m.M11, selected = it.IsSelected };
             }).ToList(),

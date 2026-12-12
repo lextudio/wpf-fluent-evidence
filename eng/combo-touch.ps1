@@ -10,6 +10,7 @@ function Act($n, $a = @()) {
 # One run per variant: the default ComboBox, right to left, editable, narrow (60 wide), nothing selected, and a long scrolling list.
 $result = [ordered]@{ pointer = (Act 'evidence.pointer').pointer }
 foreach ($variant in 'default', 'rtl', 'editable', 'narrow', 'none', 'long') {
+  try {
     Act 'evidence.combo-variant' @($variant) | Out-Null; Start-Sleep 1
     $target = Act 'evidence.combo-target'; Start-Sleep 1
     $tap = [Touch]::Tap($target.x, $target.y); Start-Sleep 1.5
@@ -21,5 +22,6 @@ foreach ($variant in 'default', 'rtl', 'editable', 'narrow', 'none', 'long') {
     $byCode = Act 'evidence.combo-measure'
     if ($Shot) { & $Shot "$variant-code" }
     $result[$variant] = [ordered]@{ tap = $tap; touch = $byTouch; code = $byCode }
+  } catch { $result[$variant] = [ordered]@{ error = $_.Exception.Message } }
 }
 $result
