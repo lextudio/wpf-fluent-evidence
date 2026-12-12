@@ -177,6 +177,22 @@ public static class EvidenceActions
         return Json(new { x = (int)(p.X + W.Combo.ActualWidth / 2 * m.M11), y = (int)(p.Y + W.Combo.ActualHeight / 2 * m.M22) });
     });
 
+    [DevFlowAction("evidence.combo-variant", Description = "Set the ComboBox up as: default, rtl, editable, narrow, none (no selection) or long (50 items, 30th selected)")]
+    public static string ComboVariant(string name) => Ui(() =>
+    {
+        var c = W.Combo;
+        c.IsDropDownOpen = false;
+        c.FlowDirection = FlowDirection.LeftToRight; c.IsEditable = false; c.Width = 200; c.ItemsSource = null; c.Items.Clear();
+        foreach (var t in name == "narrow" ? new[] { "A", "B", "C", "D" } : name == "long" ? Enumerable.Range(1, 50).Select(i => $"Item {i}").ToArray() : new[] { "One", "Two", "Three", "Four" })
+            c.Items.Add(new ComboBoxItem { Content = t });
+        c.SelectedIndex = name == "none" ? -1 : name == "long" ? 29 : 2;
+        if (name == "rtl") c.FlowDirection = FlowDirection.RightToLeft;
+        if (name == "editable") c.IsEditable = true;
+        if (name == "narrow") c.Width = 60;
+        W.UpdateLayout();
+        return Json(new { variant = name, items = c.Items.Count });
+    });
+
     [DevFlowAction("evidence.combo-measure", Description = "Layout of the open ComboBox drop-down: where it opens, its width, the height and text offset of each item, and whether WPF noted a touch")]
     public static string ComboMeasure() => Ui(() =>
     {
@@ -191,9 +207,9 @@ public static class EvidenceActions
             presentationFramework = System.Diagnostics.FileVersionInfo.GetVersionInfo(typeof(ComboBox).Assembly.Location).ProductVersion,
             open = combo.IsDropDownOpen,
             openedByTouch = byTouch?.GetValue(combo),
-            combo = new { top = origin.Y, height = combo.ActualHeight * m.M22 },
+            combo = new { left = origin.X, top = origin.Y, width = combo.ActualWidth * m.M11, height = combo.ActualHeight * m.M22, rtl = combo.FlowDirection == FlowDirection.RightToLeft },
             popup = child is null ? null : new { left = childOrigin!.Value.X, top = childOrigin.Value.Y, width = child.ActualWidth * m.M11, height = child.ActualHeight * m.M22 },
-            items = Enumerable.Range(0, combo.Items.Count).Select(i => combo.ItemContainerGenerator.ContainerFromIndex(i) as ComboBoxItem).Select(it =>
+            items = Enumerable.Range(0, Math.Min(combo.Items.Count, 60)).Select(i => combo.ItemContainerGenerator.ContainerFromIndex(i) as ComboBoxItem).Select(it =>
             {
                 if (it is null || !it.IsVisible) return null;
                 var text = Find<ContentPresenter>(it).FirstOrDefault();

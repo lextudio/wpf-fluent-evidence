@@ -1,0 +1,250 @@
+diff --git a/src/Microsoft.DotNet.Wpf/src/PresentationFramework/System/Windows/Controls/ComboBox.cs b/src/Microsoft.DotNet.Wpf/src/PresentationFramework/System/Windows/Controls/ComboBox.cs
+index 2675975..ab0de3e 100644
+--- a/src/Microsoft.DotNet.Wpf/src/PresentationFramework/System/Windows/Controls/ComboBox.cs
++++ b/src/Microsoft.DotNet.Wpf/src/PresentationFramework/System/Windows/Controls/ComboBox.cs
+@@ -255,7 +255,17 @@ namespace System.Windows.Controls
+                         ComboBox cb = (ComboBox)arg;
+                         if (cb.IsItemsHostVisible)
+                         {
+-                            cb.NavigateToItem(cb.InternalSelectedInfo, ItemNavigateArgs.Empty, true /* alwaysAtTopOfViewport */);
++                            // With nothing selected the drop-down is placed over the first item (PlaceDropDown), so that item is the one to show.
++                            ItemInfo toShow = cb.InternalSelectedInfo ?? (cb.HasItems ? cb.ItemInfoFromIndex(0) : null);
++                            cb.NavigateToItem(toShow, ItemNavigateArgs.Empty, true /* alwaysAtTopOfViewport */);
++                        }
++
++                        // Scrolling the selected item into view does not resize the popup, so a placement that follows
++                        // the item (PlaceDropDown) is computed again once that layout has run.
++                        if (cb._dropDownPopup is { Placement: PlacementMode.Custom } popup &&
++                            cb._dropDownPlacement != null && popup.CustomPopupPlacementCallback == cb._dropDownPlacement)
++                        {
++                            cb.Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(popup.Reposition));
+                         }
+                         return null;
+                     },
+@@ -1628,9 +1638,88 @@ namespace System.Windows.Controls
+ 
+             _dropDownPopup?.Closed += OnPopupClosed;
+ 
++            // A drop-down whose template leaves Placement to the style (Popup.Placement = Custom, as the Fluent style
++            // sets it) is placed as WinUI places it, unless the template brings a callback of its own.
++            if (_dropDownPopup != null &&
++                DependencyPropertyHelper.GetValueSource(_dropDownPopup, Popup.CustomPopupPlacementCallbackProperty).BaseValueSource == BaseValueSource.Default)
++            {
++                _dropDownPopup.SetCurrentValue(Popup.CustomPopupPlacementCallbackProperty, _dropDownPlacement ??= PlaceDropDown);
++            }
++
+             Update();
+         }
+ 
++        // WinUI places the drop-down of a non-editable ComboBox so that the selected item (the first item when none is
++        // selected) is centred on the box: ComboBox::ArrangeOverride calls ArrangePopup(!IsEditable()) ("Don't center the
++        // selected item for Editable mode"), and GetNonPannablePopupLayout puts the item at
++        // "cbY + cbHeight/2 - currentItemHeight/2" (microsoft-ui-xaml, ComboBox_Partial.cpp). The popup is then kept inside
++        // the window, which Popup does here by nudging the result onto the screen. An editable ComboBox opens below its box,
++        // or above it when there is no room (GetEditableComboBoxPopupLayout).
++        // Popup has already moved the target by HorizontalOffset and VerticalOffset, and the sizes are in screen units.
++        private CustomPopupPlacement[] PlaceDropDown(Size popupSize, Size targetSize, Point offset)
++        {
++            // Popup adds the point to the target's physical top left, which is its right edge when the flow is right to left.
++            double x = FlowDirection == FlowDirection.RightToLeft ? -popupSize.Width : 0;
++
++            if (!IsEditable && TryGetDropDownCenterItemMiddle(popupSize, out double itemMiddle))
++            {
++                return new[]
++                {
++                    new CustomPopupPlacement(new Point(x, targetSize.Height / 2 - itemMiddle), PopupPrimaryAxis.None),
++                };
++            }
++
++            return new[]
++            {
++                new CustomPopupPlacement(new Point(x, targetSize.Height), PopupPrimaryAxis.Horizontal),
++                new CustomPopupPlacement(new Point(x, -popupSize.Height), PopupPrimaryAxis.Horizontal),
++            };
++        }
++
++        // The vertical middle of the item WinUI centres on the box, from the top of the popup's child, in the units of
++        // popupSize. Layout offsets only: a render transform (the Fluent open animation slides the list) does not move it.
++        private bool TryGetDropDownCenterItemMiddle(Size popupSize, out double itemMiddle)
++        {
++            itemMiddle = 0;
++            if (_dropDownPopup?.Child is not UIElement child || child.RenderSize.Height <= 0 || popupSize.Height <= 0 || !HasItems)
++            {
++                return false;
++            }
++
++            int index = SelectedIndex;
++            if (index < 0 || index >= Items.Count)
++            {
++                index = 0;
++            }
++
++            if (ItemContainerGenerator.ContainerFromIndex(index) is not UIElement item ||
++                !item.IsArrangeValid || item.RenderSize.Height <= 0)
++            {
++                return false;
++            }
++
++            double top = 0;
++            DependencyObject current = item;
++            while (current != child)
++            {
++                if (current is not Visual visual)
++                {
++                    return false;
++                }
++
++                top += VisualTreeHelper.GetOffset(visual).Y;
++                current = VisualTreeHelper.GetParent(visual);
++                if (current == null)
++                {
++                    return false;
++                }
++            }
++
++            double middle = Math.Clamp(top + item.RenderSize.Height / 2, 0, child.RenderSize.Height);
++            itemMiddle = middle * popupSize.Height / child.RenderSize.Height;
++            return true;
++        }
++
+         internal override void OnTemplateChangedInternal(FrameworkTemplate oldTemplate, FrameworkTemplate newTemplate)
+         {
+             base.OnTemplateChangedInternal(oldTemplate, newTemplate);
+@@ -1995,6 +2084,7 @@ namespace System.Windows.Controls
+ 
+         private TextBox _editableTextBoxSite;
+         private Popup _dropDownPopup;
++        private CustomPopupPlacementCallback _dropDownPlacement;
+         private int _textBoxSelectionStart; // the location of selection before call to TextUpdated.
+         private BitVector32 _cacheValid = new BitVector32(0);   // Condense boolean bits
+         private ItemInfo _highlightedInfo; // info about the ComboBoxItem which is "highlighted"
+diff --git a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Styles/ComboBox.xaml b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Styles/ComboBox.xaml
+index f8beff8..d00c05f 100644
+--- a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Styles/ComboBox.xaml
++++ b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Styles/ComboBox.xaml
+@@ -573,13 +573,20 @@
+         <Setter Property="Padding" Value="{DynamicResource ComboBoxPadding}" />
+         <Setter Property="Border.CornerRadius" Value="{DynamicResource ControlCornerRadius}" />
+         <Setter Property="Popup.PopupAnimation" Value="None" />
+-        <Setter Property="Popup.Placement" Value="Bottom" />
++        <!--
++            WinUI opens a non-editable ComboBox with the selected item centred on the box (ComboBox_Partial.cpp:
++            ArrangePopup(!IsEditable()), "Don't center the selected item for Editable mode"), and an editable one below
++            it (Placement Bottom, set by the IsEditable trigger: Popup shrinks a Bottom list to the room above or below, which it does not
++            do for Custom). Custom placement lets ComboBox place the drop-down that way (ComboBox.PlaceDropDown).
++        -->
++        <Setter Property="Popup.Placement" Value="Custom" />
+         <Setter Property="SnapsToDevicePixels" Value="True" />
+         <Setter Property="OverridesDefaultStyle" Value="True" />
+         <Setter Property="Template" Value="{StaticResource DefaultComboBoxTemplate}"/>
+         <Style.Triggers>
+             <Trigger Property="IsEditable" Value="True">
+                 <Setter Property="Template" Value="{StaticResource EditableComboBoxTemplate}" />
++            <Setter Property="Popup.Placement" Value="Bottom" />
+             </Trigger>
+         </Style.Triggers>
+     </Style>
+diff --git a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.Dark.xaml b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.Dark.xaml
+index 44fd798..3eec049 100644
+--- a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.Dark.xaml
++++ b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.Dark.xaml
+@@ -1806,13 +1806,20 @@
+     <Setter Property="Padding" Value="{DynamicResource ComboBoxPadding}" />
+     <Setter Property="Border.CornerRadius" Value="{DynamicResource ControlCornerRadius}" />
+     <Setter Property="Popup.PopupAnimation" Value="None" />
+-    <Setter Property="Popup.Placement" Value="Bottom" />
++    <!--
++            WinUI opens a non-editable ComboBox with the selected item centred on the box (ComboBox_Partial.cpp:
++            ArrangePopup(!IsEditable()), "Don't center the selected item for Editable mode"), and an editable one below
++            it (Placement Bottom, set by the IsEditable trigger: Popup shrinks a Bottom list to the room above or below, which it does not
++            do for Custom). Custom placement lets ComboBox place the drop-down that way (ComboBox.PlaceDropDown).
++        -->
++    <Setter Property="Popup.Placement" Value="Custom" />
+     <Setter Property="SnapsToDevicePixels" Value="True" />
+     <Setter Property="OverridesDefaultStyle" Value="True" />
+     <Setter Property="Template" Value="{StaticResource DefaultComboBoxTemplate}" />
+     <Style.Triggers>
+       <Trigger Property="IsEditable" Value="True">
+         <Setter Property="Template" Value="{StaticResource EditableComboBoxTemplate}" />
++      <Setter Property="Popup.Placement" Value="Bottom" />
+       </Trigger>
+     </Style.Triggers>
+   </Style>
+diff --git a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.HC.xaml b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.HC.xaml
+index 78db46a..9af06db 100644
+--- a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.HC.xaml
++++ b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.HC.xaml
+@@ -1706,13 +1706,20 @@
+     <Setter Property="Padding" Value="{DynamicResource ComboBoxPadding}" />
+     <Setter Property="Border.CornerRadius" Value="{DynamicResource ControlCornerRadius}" />
+     <Setter Property="Popup.PopupAnimation" Value="None" />
+-    <Setter Property="Popup.Placement" Value="Bottom" />
++    <!--
++            WinUI opens a non-editable ComboBox with the selected item centred on the box (ComboBox_Partial.cpp:
++            ArrangePopup(!IsEditable()), "Don't center the selected item for Editable mode"), and an editable one below
++            it (Placement Bottom, set by the IsEditable trigger: Popup shrinks a Bottom list to the room above or below, which it does not
++            do for Custom). Custom placement lets ComboBox place the drop-down that way (ComboBox.PlaceDropDown).
++        -->
++    <Setter Property="Popup.Placement" Value="Custom" />
+     <Setter Property="SnapsToDevicePixels" Value="True" />
+     <Setter Property="OverridesDefaultStyle" Value="True" />
+     <Setter Property="Template" Value="{StaticResource DefaultComboBoxTemplate}" />
+     <Style.Triggers>
+       <Trigger Property="IsEditable" Value="True">
+         <Setter Property="Template" Value="{StaticResource EditableComboBoxTemplate}" />
++      <Setter Property="Popup.Placement" Value="Bottom" />
+       </Trigger>
+     </Style.Triggers>
+   </Style>
+diff --git a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.Light.xaml b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.Light.xaml
+index b58c45e..2fb1a75 100644
+--- a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.Light.xaml
++++ b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.Light.xaml
+@@ -1821,13 +1821,20 @@
+     <Setter Property="Padding" Value="{DynamicResource ComboBoxPadding}" />
+     <Setter Property="Border.CornerRadius" Value="{DynamicResource ControlCornerRadius}" />
+     <Setter Property="Popup.PopupAnimation" Value="None" />
+-    <Setter Property="Popup.Placement" Value="Bottom" />
++    <!--
++            WinUI opens a non-editable ComboBox with the selected item centred on the box (ComboBox_Partial.cpp:
++            ArrangePopup(!IsEditable()), "Don't center the selected item for Editable mode"), and an editable one below
++            it (Placement Bottom, set by the IsEditable trigger: Popup shrinks a Bottom list to the room above or below, which it does not
++            do for Custom). Custom placement lets ComboBox place the drop-down that way (ComboBox.PlaceDropDown).
++        -->
++    <Setter Property="Popup.Placement" Value="Custom" />
+     <Setter Property="SnapsToDevicePixels" Value="True" />
+     <Setter Property="OverridesDefaultStyle" Value="True" />
+     <Setter Property="Template" Value="{StaticResource DefaultComboBoxTemplate}" />
+     <Style.Triggers>
+       <Trigger Property="IsEditable" Value="True">
+         <Setter Property="Template" Value="{StaticResource EditableComboBoxTemplate}" />
++      <Setter Property="Popup.Placement" Value="Bottom" />
+       </Trigger>
+     </Style.Triggers>
+   </Style>
+diff --git a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.xaml b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.xaml
+index 1c02150..6d157ca 100644
+--- a/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.xaml
++++ b/src/Microsoft.DotNet.Wpf/src/Themes/PresentationFramework.Fluent/Themes/Fluent.xaml
+@@ -1003,13 +1003,20 @@
+     <Setter Property="Padding" Value="{DynamicResource ComboBoxPadding}" />
+     <Setter Property="Border.CornerRadius" Value="{DynamicResource ControlCornerRadius}" />
+     <Setter Property="Popup.PopupAnimation" Value="None" />
+-    <Setter Property="Popup.Placement" Value="Bottom" />
++    <!--
++            WinUI opens a non-editable ComboBox with the selected item centred on the box (ComboBox_Partial.cpp:
++            ArrangePopup(!IsEditable()), "Don't center the selected item for Editable mode"), and an editable one below
++            it (Placement Bottom, set by the IsEditable trigger: Popup shrinks a Bottom list to the room above or below, which it does not
++            do for Custom). Custom placement lets ComboBox place the drop-down that way (ComboBox.PlaceDropDown).
++        -->
++    <Setter Property="Popup.Placement" Value="Custom" />
+     <Setter Property="SnapsToDevicePixels" Value="True" />
+     <Setter Property="OverridesDefaultStyle" Value="True" />
+     <Setter Property="Template" Value="{StaticResource DefaultComboBoxTemplate}" />
+     <Style.Triggers>
+       <Trigger Property="IsEditable" Value="True">
+         <Setter Property="Template" Value="{StaticResource EditableComboBoxTemplate}" />
++      <Setter Property="Popup.Placement" Value="Bottom" />
+       </Trigger>
+     </Style.Triggers>
+   </Style>
